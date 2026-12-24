@@ -6,13 +6,14 @@
 //! `textFieldShouldReturn:` reports Return.
 
 use std::cell::RefCell;
-use std::sync::{Arc, OnceLock};
+use std::collections::HashMap;
+use std::sync::{Arc, OnceLock, Weak};
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
 use objc2::{class, msg_send, sel};
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use winit::window::Window;
+use winit::window::{Window, WindowId};
 
 use super::{CGRect, rust_string};
 use crate::input::Key;
@@ -20,24 +21,41 @@ use crate::platform::TextEvent;
 
 const EDITING_CHANGED: usize = 1 << 17;
 
-/// The field and its event target.
+/// The field, its event target and their window.
 struct Bridge {
     field: Retained<AnyObject>,
     _target: Retained<AnyObject>,
-    window: Arc<Window>,
+    /// Weak, so that the bridge does not keep the window alive: a dead one means the window was
+    /// destroyed and the field is to be released.
+    window: Weak<Window>,
     focused: bool,
 }
 
 thread_local! {
-    static BRIDGE: RefCell<Option<Bridge>> = const { RefCell::new(None) };
+    /// One bridge per window; entries go when their window does.
+    static BRIDGES: RefCell<HashMap<WindowId, Bridge>> = const { RefCell::new(HashMap::new()) };
     static EVENTS: RefCell<Vec<TextEvent>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Queues an event and requests a redraw; dropped when unfocused (keyboard closing).
-fn push(event: TextEvent) {
-    let window = BRIDGE.with_borrow(|bridge| {
-        let bridge = bridge.as_ref().filter(|b| b.focused)?;
-        Some(Arc::clone(&bridge.window))
+/// Releases the bridges of destroyed windows: dropping the last window handle with the surface
+/// is what the weak reference watches. The field then loses its last strong references.
+fn sweep() {
+    BRIDGES.with_borrow_mut(|bridges| {
+        bridges.retain(|_, bridge| bridge.window.strong_count() > 0);
+    });
+}
+
+/// Queues an event of `field` and requests a redraw; dropped when unfocused (keyboard closing).
+fn push(field: *mut AnyObject, event: TextEvent) {
+    sweep();
+    let window = BRIDGES.with_borrow(|bridges| {
+        let bridge = bridges
+            .values()
+            .find(|bridge| bridge.field.as_ptr() == field.cast_const())?;
+        if !bridge.focused {
+            return None;
+        }
+        bridge.window.upgrade()
     });
     if let Some(window) = window {
         EVENTS.with_borrow_mut(|events| events.push(event));
@@ -57,13 +75,13 @@ extern "C-unwind" fn changed(_this: *mut AnyObject, _cmd: Sel, field: *mut AnyOb
         let marked: *mut AnyObject = msg_send![field, markedTextRange];
         if marked.is_null() {
             if !text.is_empty() {
-                push(TextEvent::Commit(text));
+                push(field, TextEvent::Commit(text));
             }
-            push(TextEvent::Preedit(String::new()));
+            push(field, TextEvent::Preedit(String::new()));
             let _: () = msg_send![field, setText: std::ptr::null::<AnyObject>()];
         } else {
             let preedit = rust_string(msg_send![field, textInRange: marked]);
-            push(TextEvent::Preedit(preedit));
+            push(field, TextEvent::Preedit(preedit));
         }
     }
 }
@@ -72,9 +90,9 @@ extern "C-unwind" fn changed(_this: *mut AnyObject, _cmd: Sel, field: *mut AnyOb
 extern "C-unwind" fn should_return(
     _this: *mut AnyObject,
     _cmd: Sel,
-    _field: *mut AnyObject,
+    field: *mut AnyObject,
 ) -> Bool {
-    push(TextEvent::Key(Key::Enter));
+    push(field, TextEvent::Key(Key::Enter));
     Bool::NO
 }
 
@@ -84,7 +102,7 @@ extern "C-unwind" fn delete_backward(this: *mut AnyObject, _cmd: Sel) {
     unsafe {
         let text = rust_string(msg_send![this, text]);
         if text.is_empty() {
-            push(TextEvent::Key(Key::Backspace));
+            push(this, TextEvent::Key(Key::Backspace));
         }
         let this = &*this;
         let _: () = msg_send![super(this, class!(UITextField)), deleteBackward];
@@ -113,7 +131,7 @@ fn classes() -> Option<(&'static AnyClass, &'static AnyClass)> {
 
 /// Creates the field in the window's view once. `None` if not a `UIKit` window.
 fn ensure(window: &Arc<Window>) -> Option<()> {
-    if BRIDGE.with_borrow(Option::is_some) {
+    if BRIDGES.with_borrow(|bridges| bridges.contains_key(&window.id())) {
         return Some(());
     }
     let handle = window.window_handle().ok()?;
@@ -139,13 +157,16 @@ fn ensure(window: &Arc<Window>) -> Option<()> {
             forControlEvents: EDITING_CHANGED
         ];
         let _: () = msg_send![view, addSubview: &*field];
-        BRIDGE.with_borrow_mut(|bridge| {
-            *bridge = Some(Bridge {
-                field,
-                _target: target,
-                window: Arc::clone(window),
-                focused: false,
-            });
+        BRIDGES.with_borrow_mut(|bridges| {
+            bridges.insert(
+                window.id(),
+                Bridge {
+                    field,
+                    _target: target,
+                    window: Arc::downgrade(window),
+                    focused: false,
+                },
+            );
         });
     }
     Some(())
@@ -162,11 +183,12 @@ pub(crate) fn focus(
     area: Option<guirs_render::Rect>,
     switched: bool,
 ) {
+    sweep();
     if focused && ensure(window).is_none() {
         return;
     }
-    let state = BRIDGE.with_borrow_mut(|bridge| {
-        let bridge = bridge.as_mut()?;
+    let state = BRIDGES.with_borrow_mut(|bridges| {
+        let bridge = bridges.get_mut(&window.id())?;
         let toggled = focused != bridge.focused;
         bridge.focused = focused;
         Some((bridge.field.clone(), toggled))

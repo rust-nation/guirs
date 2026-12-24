@@ -1,8 +1,9 @@
 //! Text the macOS input method commits directly on key press.
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ffi::{CStr, c_char};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use objc2::ffi;
 use objc2::runtime::{AnyObject, Bool, Imp, Sel};
@@ -22,8 +23,14 @@ struct NSRange {
 
 type InsertText = extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject, NSRange);
 
-/// The original `insertText:replacementRange:`.
-static ORIGINAL: OnceLock<InsertText> = OnceLock::new();
+/// The original `insertText:replacementRange:` of each swizzled class, by its address. One map
+/// for all of them, as two windows can carry two classes swizzled with the same selector.
+static ORIGINALS: OnceLock<Mutex<HashMap<usize, InsertText>>> = OnceLock::new();
+
+/// The map of originals, creating it once.
+fn originals() -> &'static Mutex<HashMap<usize, InsertText>> {
+    ORIGINALS.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 thread_local! {
     /// Inserted text of the current key press, not yet attached to its event.
@@ -40,18 +47,21 @@ pub(crate) fn capture_inserted_text(window: &Window) {
         return;
     };
     let class = view.class();
+    let key = std::ptr::from_ref(class) as usize;
+    let mut originals = originals().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if originals.contains_key(&key) {
+        return; // Already swizzled: swizzling again would save the replacement as the original.
+    }
     // SAFETY: `class` is valid; a missing method gives null, which is checked. `InsertText` matches
-    ORIGINAL.get_or_init(|| unsafe {
+    let original = unsafe {
         let method = ffi::class_getInstanceMethod(class, sel!(insertText:replacementRange:));
         let imp = std::mem::transmute::<InsertText, Imp>(insert_text);
-        let original = (!method.is_null())
+        (!method.is_null())
             .then(|| ffi::method_setImplementation(method, imp))
-            .flatten();
-        match original {
-            Some(original) => std::mem::transmute::<Imp, InsertText>(original),
-            None => skip_insert_text,
-        }
-    });
+            .flatten()
+            .map(|original| std::mem::transmute::<Imp, InsertText>(original))
+    };
+    originals.insert(key, original.unwrap_or(skip_insert_text));
 }
 
 extern "C-unwind" fn skip_insert_text(_: *mut AnyObject, _: Sel, _: *mut AnyObject, _: NSRange) {}
@@ -88,7 +98,13 @@ extern "C-unwind" fn insert_text(
             INSERTED.with_borrow_mut(|slot| *slot = inserted);
         }
     }
-    if let Some(original) = ORIGINAL.get() {
+    let class = std::ptr::from_ref(unsafe { &*this }.class()) as usize;
+    let original = originals()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(&class)
+        .copied();
+    if let Some(original) = original {
         original(this, cmd, text, range);
     }
 }

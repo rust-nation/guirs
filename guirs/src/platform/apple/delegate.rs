@@ -90,7 +90,8 @@ pub(crate) fn watch_screens(changed: impl Fn() + Send + Sync + 'static) {
 }
 
 /// Adds the method `imp` with the type encoding `types` to the class of the application
-/// delegate. Adding fails and changes nothing if the class already implements the method.
+/// delegate. Adding fails and changes nothing if the class already implements the method, which
+/// is logged: the delegate method then stays the existing one, so the behavior it adds is lost.
 ///
 /// # Safety
 ///
@@ -104,7 +105,10 @@ unsafe fn add_to_delegate(selector: Sel, imp: Imp, types: &CStr) {
             return;
         }
         let class = ffi::object_getClass(delegate);
-        ffi::class_addMethod(class.cast_mut(), selector, imp, types.as_ptr());
+        let added: Bool = ffi::class_addMethod(class.cast_mut(), selector, imp, types.as_ptr());
+        if !added.as_bool() {
+            eprintln!("guirs: the application delegate already implements {selector}");
+        }
     }
 }
 
