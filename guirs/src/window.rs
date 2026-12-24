@@ -13,7 +13,7 @@ use crate::app::Options;
 use crate::id::Id;
 use crate::platform;
 use crate::style::Length;
-use crate::ui::Ui;
+use crate::ui::{Bitmap, Ui};
 
 fenced! {
     "Where the window buttons of an [integrated title bar](Options::integrated_title_bar) are, in\nlogical pixels; returned by [`Ui::title_bar_insets`].\n\nKeep the controls of a bar at the top of the window [`left`](Self::left) and\n[`right`](Self::right) clear of the buttons, and make the bar at least [`height`](Self::height)\ntall so that its contents line up with them. All are zero with the system title bar and in\nfull screen."; "use guirs::TitleBarInsets;\n\nlet insets = TitleBarInsets::new(78.0, 0.0, 28.0);\nassert_eq!((insets.left, insets.right, insets.height), (78.0, 0.0, 28.0));";
@@ -173,6 +173,67 @@ impl Ui<'_> {
     }
 
     documented! {
+        "Sets the smallest size of the content, in logical pixels, after the frame, as
+[`Options::min_size`] does when the window opens. A limit set stays until it is set to
+another; the window never shrinks below it, and [`Self::set_window_size`] keeps within it.
+Ignored on mobile."; "if ui.button(\"Compact mode\").clicked() {
+    ui.set_window_min_size(240, 160);
+    ui.set_window_max_size(240, 160);
+}";
+        pub fn set_window_min_size(&mut self, width: impl Length, height: impl Length) {
+            self.ctx.min_window = Some((width.px(), height.px()));
+        }
+    }
+
+    documented! {
+        "Sets the largest size of the content, in logical pixels, after the frame, as
+[`Options::max_size`] does when the window opens. A limit set stays until it is set to
+another; the window never grows beyond it, and [`Self::set_window_size`] keeps within it.
+Ignored on mobile."; "if ui.button(\"Limit size\").clicked() {
+    ui.set_window_max_size(480, 640);
+}";
+        pub fn set_window_max_size(&mut self, width: impl Length, height: impl Length) {
+            self.ctx.max_window = Some((width.px(), height.px()));
+        }
+    }
+
+    documented! {
+        "Sets whether the user can resize the window after the frame, as [`Options::resizable`]
+does when the window opens. The window keeps resizable by [`Self::set_window_size`].
+Ignored on the web and mobile."; "# let mut locked = false;"; "if ui.checkbox(&mut locked, \"Lock the layout\").changed() {
+    ui.set_window_resizable(!locked);
+}";
+        pub fn set_window_resizable(&mut self, resizable: bool) {
+            self.ctx.resizable_window = Some(resizable);
+        }
+    }
+
+    documented! {
+        "Sets whether the window has the system's title bar and border after the frame, as
+[`Options::decorations`] does when the window opens. Without them, let a part of the
+interface move the window with [`Container::drag_window`](crate::Container::drag_window).
+Ignored on the web and mobile."; "# let mut chromeless = false;"; "if ui.checkbox(&mut chromeless, \"Hide the title bar\").changed() {
+    ui.set_window_decorations(!chromeless);
+}";
+        pub fn set_window_decorations(&mut self, decorations: bool) {
+            self.ctx.decorations_window = Some(decorations);
+        }
+    }
+
+    documented! {
+        "Sets the title bar and taskbar icon after the frame, as [`Options::icon`] does when the
+window opens, or with [`None`] removes it. Windows and Linux; macOS uses the app bundle's
+icon."; "use guirs::Bitmap;
+
+let blue = [37_u8, 99, 235, 255].repeat(16 * 16);
+let icon = Bitmap::from_rgba(16, 16, blue).unwrap();
+ui.set_window_icon(Some(icon));";
+        pub fn set_window_icon(&mut self, icon: Option<Bitmap>) {
+            self.ctx.icon_window = Some(icon);
+        }
+    }
+
+    documented! {
         "Minimizes the window after the frame, as the minimize button of the system's title bar\ndoes. [`Self::focus_window`] brings it back. Ignored on the web and mobile, and for a window\nopened over another with [`Options::parent`], which minimizes with it."; "if ui.button(\"Minimize\").clicked() {\n    ui.minimize_window();\n}";
         pub fn minimize_window(&mut self) {
             self.ctx.minimize_window = true;
@@ -301,5 +362,62 @@ impl HasWindowHandle for Ui<'_> {
 impl HasDisplayHandle for Ui<'_> {
     fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
         self.ctx.native.as_ref().ok_or(HandleError::Unavailable)?.display_handle()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::app::App;
+    use crate::context::Context;
+    use crate::offscreen::Offscreen;
+    use crate::theme::Theme;
+    use crate::ui::{Bitmap, Ui};
+
+    /// Sets each dynamic window setting on its first frame, then keeps still; `clear` drops the
+    /// icon on a later frame.
+    struct Sizer {
+        set: bool,
+        clear: bool,
+    }
+
+    impl App for Sizer {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            if self.set {
+                ui.set_window_min_size(480, 320);
+                ui.set_window_max_size(960, 640);
+                ui.set_window_resizable(false);
+                ui.set_window_decorations(false);
+                let blue = [37_u8, 99, 235, 255].repeat(4);
+                ui.set_window_icon(Some(Bitmap::from_rgba(2, 2, blue).unwrap()));
+                self.set = false;
+            }
+            if self.clear {
+                ui.set_window_icon(None);
+                self.clear = false;
+            }
+        }
+    }
+
+    #[test]
+    fn dynamic_window_setters_reach_the_frame_output_once() {
+        let mut target = Offscreen::new(200.0, 100.0, 1.0).unwrap();
+        let mut ctx = Context::new(Theme::light());
+        let mut app = Sizer { set: true, clear: false };
+
+        let output = ctx.frame(&mut target, &mut app);
+        assert_eq!(output.window_min_size, Some((480.0, 320.0)));
+        assert_eq!(output.window_max_size, Some((960.0, 640.0)));
+        assert_eq!(output.window_resizable, Some(false));
+        assert_eq!(output.window_decorations, Some(false));
+        assert!(matches!(output.window_icon, Some(Some(_))));
+
+        // Set once, not every frame, and the icon can be removed again.
+        app.clear = true;
+        let output = ctx.frame(&mut target, &mut app);
+        assert_eq!(output.window_min_size, None);
+        assert_eq!(output.window_max_size, None);
+        assert_eq!(output.window_resizable, None);
+        assert_eq!(output.window_decorations, None);
+        assert_eq!(output.window_icon, Some(None));
     }
 }

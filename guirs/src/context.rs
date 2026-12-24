@@ -259,6 +259,16 @@ fenced! {
         pub window_position: Option<(f32, f32)>,
         /// Resize the window to this content size, in logical pixels.
         pub window_size: Option<(f32, f32)>,
+        /// Set the smallest content size to this, in logical pixels.
+        pub window_min_size: Option<(f32, f32)>,
+        /// Set the largest content size to this, in logical pixels.
+        pub window_max_size: Option<(f32, f32)>,
+        /// Set whether the user can resize the window.
+        pub window_resizable: Option<bool>,
+        /// Set whether the window has the system's title bar and border.
+        pub window_decorations: Option<bool>,
+        /// Set the window's icon, or with `Some(None)` remove it.
+        pub window_icon: Option<Option<crate::ui::Bitmap>>,
         /// Minimize the window.
         pub minimize_window: bool,
         /// Maximize the window, or with `false` restore it.
@@ -413,6 +423,11 @@ fenced! {
         pub(crate) resize_window: Option<(f32, f32)>,
         pub(crate) minimize_window: bool,
         pub(crate) maximize_window: Option<bool>,
+        pub(crate) min_window: Option<(f32, f32)>,
+        pub(crate) max_window: Option<(f32, f32)>,
+        pub(crate) resizable_window: Option<bool>,
+        pub(crate) decorations_window: Option<bool>,
+        pub(crate) icon_window: Option<Option<crate::ui::Bitmap>>,
         /// Where the window is on the screen; see [`Self::set_window_position`].
         pub(crate) window_position: Option<(f32, f32)>,
         /// See [`Self::set_window_maximized`] and [`Self::set_window_focused`].
@@ -782,6 +797,11 @@ impl Context {
                 resize_window: None,
                 minimize_window: false,
                 maximize_window: None,
+                min_window: None,
+                max_window: None,
+                resizable_window: None,
+                decorations_window: None,
+                icon_window: None,
                 window_position: None,
                 window_maximized: false,
                 window_focused: true,
@@ -1086,6 +1106,11 @@ impl Context {
             window_size: self.resize_window.take(),
             minimize_window: std::mem::take(&mut self.minimize_window),
             window_maximized: self.maximize_window.take(),
+            window_min_size: self.min_window.take(),
+            window_max_size: self.max_window.take(),
+            window_resizable: self.resizable_window.take(),
+            window_decorations: self.decorations_window.take(),
+            window_icon: self.icon_window.take(),
             focus_window: std::mem::take(&mut self.focus_window),
             attention: self.attention.take(),
             badge: self.badge.take_change(),

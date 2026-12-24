@@ -625,6 +625,25 @@ impl View {
         if let Some(always_on_top) = output.always_on_top {
             window.set_window_level(window_level(always_on_top));
         }
+        if let Some((w, h)) = output.window_min_size.filter(|_| !MOBILE) {
+            window.set_min_inner_size(Some(LogicalSize::new(w, h)));
+        }
+        if let Some((w, h)) = output.window_max_size.filter(|_| !MOBILE) {
+            window.set_max_inner_size(Some(LogicalSize::new(w, h)));
+        }
+        if let Some(resizable) = output.window_resizable.filter(|_| !MOBILE) {
+            window.set_resizable(resizable);
+        }
+        if let Some(decorations) = output.window_decorations.filter(|_| !MOBILE) {
+            window.set_decorations(decorations);
+        }
+        if let Some(wanted) = output.window_icon.as_ref() {
+            let icon = wanted.as_ref().and_then(|icon| {
+                let (w, h) = icon.size();
+                winit::window::Icon::from_rgba(icon.rgba().to_vec(), w, h).ok()
+            });
+            window.set_window_icon(icon);
+        }
         self.set_click_through(output.click_through);
         if output.minimize_window && !MOBILE {
             platform::minimize(&window);
