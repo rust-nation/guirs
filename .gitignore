@@ -1,0 +1,26 @@
+/target
+/target-*
+.DS_Store
+
+# Local development notes.
+/docs/dev/
+/\.obsidian/*
+/graphify-out/*
+knowledge/
+.agent
+
+# What a failed snapshot comparison leaves beside its reference.
+*.new.png
+*.diff.png
+
+# Android and iOS build output.
+.gradle/
+mobile-gallery/android/.gradle/
+mobile-gallery/android/app/build/
+mobile-gallery/ios/build/
+mobile-gallery/ios/*.xcodeproj/
+mobile-gallery/ios/*.xcworkspace/
+target-nightly/CACHEDIR.TAG
+guirs/guirs/.obsidian/workspace.json
+guirs/knowledge/_templates/feature.md
+graphify-out/
