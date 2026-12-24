@@ -66,8 +66,9 @@ documented! {
 impl<'a> Ui<'a> {
     /// A radio button that sets `current` to `value` when clicked, selected while they are equal.
     ///
-    /// Buttons sharing `current` form a group, told apart by where `current` is stored, so keep
-    /// it in one place across frames, such as a field of the app. The group is one Tab stop: the
+    /// Buttons sharing `current` form a group, scoped to the container they are declared in and
+    /// to the type of the value: groups of one value type go in different containers, such as
+    /// each in its own [`radio_group`](Ui::radio_group). The group is one Tab stop: the
     /// selected button, or the first without a selection. Up and Left select the previous
     /// button, Down and Right the next, wrapping at the ends and skipping disabled ones.
     ///
@@ -107,9 +108,11 @@ impl<V: PartialEq> Widget for Radio<'_, V> {
     fn show(self, ui: &mut Ui<'_>) -> Response {
         // The group's bookkeeping comes first: it decides which item holds the Tab stop, and it
         // moves the focus with the arrows. The id is only peeked at, since the seam allocates it.
+        // The group is scoped to the container it is declared in, whose id is stable across
+        // frames, and to the type of the value: it survives the value moving, and groups of one
+        // type in different containers stay apart.
         let id = ui.peek_id(Kind::Radio);
-        let address = std::ptr::from_ref::<V>(self.current).addr();
-        let key = Id::ROOT.with(("radio-group", address, std::any::type_name::<V>()));
+        let key = ui.parent.with(("radio-group", std::any::type_name::<V>()));
         let pass = ui.ctx.frames;
         let mut group = match ui.ctx.locals.remove(&key) {
             Some((kept, _)) => kept.downcast::<Group>().unwrap_or_default(),
@@ -258,13 +261,17 @@ impl<'a, V: PartialEq> RadioGroup<'_, 'a, V> {
             let node = ui.open(style, Content::Box);
             let id = ui.next_id(Kind::Container);
             let items = ui.ctx.access.len();
-            let mut group = RadioGroupUi {
-                ui,
-                value,
-                changed: false,
-            };
-            f(&mut group);
-            let RadioGroupUi { ui, changed, .. } = group;
+            // The radios identify with this container: their ids derive from its stable id, and
+            // so does the group they form.
+            let changed = ui.nested(id, |ui| {
+                let mut group = RadioGroupUi {
+                    ui,
+                    value,
+                    changed: false,
+                };
+                f(&mut group);
+                group.changed
+            });
             ui.ctx.tree.close();
             for access in &mut ui.ctx.access[items..] {
                 access.owner.get_or_insert(id);
@@ -303,5 +310,121 @@ impl<V: PartialEq> Widget for RadioItem<'_, V> {
         let response = radio.show(ui);
         *self.changed |= response.changed;
         response
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::app::App;
+    use crate::context::Context;
+    use crate::id::Id;
+    use crate::input::Key;
+    use crate::offscreen::Offscreen;
+    use crate::theme::Theme;
+    use crate::ui::Ui;
+
+    /// The radios of the last frame, in declaration order.
+    fn radios(ctx: &Context) -> Vec<Id> {
+        ctx.access
+            .iter()
+            .filter(|a| a.role == accesskit::Role::RadioButton)
+            .map(|a| a.id)
+            .collect()
+    }
+
+    /// The id of the radio named `label` in the last frame.
+    fn radio(ctx: &Context, label: &str) -> Id {
+        ctx.access
+            .iter()
+            .find(|a| {
+                a.role == accesskit::Role::RadioButton
+                    && &ctx.strings[a.label.start as usize..a.label.end as usize] == label
+            })
+            .expect("radio")
+            .id
+    }
+
+    #[test]
+    fn a_group_keeps_its_arrows_when_its_value_moves() {
+        let mut target = Offscreen::new(400.0, 300.0, 1.0).unwrap();
+        let mut ctx = Context::new(Theme::light());
+        struct Rebuilt {
+            first: u32,
+            second: u32,
+            moved: bool,
+        }
+        impl App for Rebuilt {
+            fn ui(&mut self, ui: &mut Ui<'_>) {
+                // The same group, rebuilt with its value in the other field.
+                if self.moved {
+                    ui.radio_group(&mut self.second).children(|group| {
+                        group.item(0, "Free");
+                        group.item(1, "Pro");
+                        group.item(2, "Team");
+                    });
+                } else {
+                    ui.radio_group(&mut self.first).children(|group| {
+                        group.item(0, "Free");
+                        group.item(1, "Pro");
+                        group.item(2, "Team");
+                    });
+                }
+            }
+        }
+        let mut app = Rebuilt {
+            first: 0,
+            second: 0,
+            moved: false,
+        };
+        ctx.frame(&mut target, &mut app);
+        ctx.focus = Some(radio(&ctx, "Pro"));
+        ctx.input.keys.push(Key::Down);
+        ctx.frame(&mut target, &mut app);
+        assert_eq!(ctx.focus, Some(radio(&ctx, "Team")), "arrowed to Team");
+
+        // The group is rebuilt with its value elsewhere: the arrows still rove over it.
+        app.moved = true;
+        ctx.input.keys.push(Key::Down);
+        ctx.frame(&mut target, &mut app);
+        assert_eq!(
+            ctx.focus,
+            Some(radio(&ctx, "Free")),
+            "Down wrapped from the last radio of the rebuilt group"
+        );
+    }
+
+    #[test]
+    fn two_groups_on_one_screen_rove_independently() {
+        let mut target = Offscreen::new(400.0, 300.0, 1.0).unwrap();
+        let mut ctx = Context::new(Theme::light());
+        struct Twin {
+            first: u32,
+            second: u32,
+        }
+        impl App for Twin {
+            fn ui(&mut self, ui: &mut Ui<'_>) {
+                ui.radio_group(&mut self.first).children(|group| {
+                    group.item(0, "One");
+                    group.item(1, "Two");
+                });
+                ui.radio_group(&mut self.second).children(|group| {
+                    group.item(0, "One");
+                    group.item(1, "Two");
+                });
+            }
+        }
+        let mut app = Twin { first: 0, second: 0 };
+        ctx.frame(&mut target, &mut app);
+
+        // Focus the first radio of the second group and arrow down: the move stays within
+        // the second group, and the first group's radios are none of it.
+        let ids = radios(&ctx);
+        assert_eq!(ids.len(), 4, "two groups of two");
+        let (second_one, second_two) = (ids[2], ids[3]);
+        ctx.focus = Some(second_one);
+        ctx.input.keys.push(Key::Down);
+        ctx.frame(&mut target, &mut app);
+        assert_eq!(ctx.focus, Some(second_two), "the second group roved on its own");
+        assert_eq!(app.first, 0, "the first group was not touched");
     }
 }
