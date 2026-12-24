@@ -20,5 +20,75 @@
         "link": "/wiki/memory/open-questions"
       }
     ]
+  },
+  {
+    "text": "Reference",
+    "collapsed": false,
+    "items": [
+      {
+        "text": "API overview",
+        "link": "/reference/api-overview"
+      },
+      {
+        "text": "App",
+        "link": "/reference/app"
+      },
+      {
+        "text": "Context",
+        "link": "/reference/context"
+      },
+      {
+        "text": "Context input",
+        "link": "/reference/context-input"
+      },
+      {
+        "text": "Element",
+        "link": "/reference/element"
+      },
+      {
+        "text": "Layout",
+        "link": "/reference/layout"
+      },
+      {
+        "text": "Theming",
+        "link": "/reference/theming"
+      },
+      {
+        "text": "Basic widgets",
+        "link": "/reference/widgets-basic"
+      },
+      {
+        "text": "Text and display widgets",
+        "link": "/reference/widgets-text"
+      },
+      {
+        "text": "Containers and navigation",
+        "link": "/reference/widgets-containers"
+      },
+      {
+        "text": "Advanced widgets",
+        "link": "/reference/widgets-advanced"
+      },
+      {
+        "text": "Services",
+        "link": "/reference/services"
+      },
+      {
+        "text": "Windows backend",
+        "link": "/reference/platform-windows"
+      },
+      {
+        "text": "Apple backend",
+        "link": "/reference/platform-apple"
+      },
+      {
+        "text": "Linux, Android and web",
+        "link": "/reference/platform-other"
+      },
+      {
+        "text": "Examples and testing",
+        "link": "/reference/examples-and-testing"
+      }
+    ]
   }
 ]
