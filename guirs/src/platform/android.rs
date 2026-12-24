@@ -357,7 +357,7 @@ fn clipboard<'local>(
     Ok((!manager.is_null()).then_some(manager))
 }
 
-/// Calls `f` with the activity; `jni` clears Java exceptions and `None` is returned.
+/// Calls `f` with the activity; Java exceptions are printed and cleared, and `None` is returned.
 fn with_activity<T>(
     f: impl FnOnce(&mut Env<'_>, &JObject<'_>) -> jni::errors::Result<T>,
 ) -> Option<T> {
@@ -368,7 +368,16 @@ fn with_activity<T>(
         env.with_local_frame(8, |env| {
             // SAFETY: a global reference held by android-activity; `JObject` keeps it.
             let activity = unsafe { JObject::from_raw(env, app.activity_as_ptr().cast()) };
-            f(env, &activity)
+            let result = f(env, &activity);
+            if let Err(error) = &result {
+                eprintln!("guirs: a JNI call through the activity failed: {error}");
+            }
+            if env.exception_occurred().is_some() {
+                eprintln!("guirs: the JNI call left a Java exception:");
+                env.exception_describe();
+                env.exception_clear();
+            }
+            result
         })
     });
     result.ok()
