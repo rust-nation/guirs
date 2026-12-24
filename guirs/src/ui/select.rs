@@ -121,12 +121,10 @@ impl<V: PartialEq + Clone, T: Display> Widget for Select<'_, V, T> {
             {
                 let start = current.map_or(0, |i| i + 1);
                 let len = options.len();
-                let found = (0..len)
-                    .map(|step| (start + step) % len)
-                    .find(|&i| {
-                        !ui.is_off(off, i)
-                            && options[i].1.to_string().to_lowercase().starts_with(&query)
-                    });
+                let found = (0..len).map(|step| (start + step) % len).find(|&i| {
+                    !ui.is_off(off, i)
+                        && options[i].1.to_string().to_lowercase().starts_with(&query)
+                });
                 if let Some(i) = found
                     && current != Some(i)
                 {

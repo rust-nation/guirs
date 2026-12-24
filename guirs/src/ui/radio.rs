@@ -413,7 +413,10 @@ mod tests {
                 });
             }
         }
-        let mut app = Twin { first: 0, second: 0 };
+        let mut app = Twin {
+            first: 0,
+            second: 0,
+        };
         ctx.frame(&mut target, &mut app);
 
         // Focus the first radio of the second group and arrow down: the move stays within
@@ -424,7 +427,11 @@ mod tests {
         ctx.focus = Some(second_one);
         ctx.input.keys.push(Key::Down);
         ctx.frame(&mut target, &mut app);
-        assert_eq!(ctx.focus, Some(second_two), "the second group roved on its own");
+        assert_eq!(
+            ctx.focus,
+            Some(second_two),
+            "the second group roved on its own"
+        );
         assert_eq!(app.first, 0, "the first group was not touched");
     }
 }

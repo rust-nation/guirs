@@ -1494,7 +1494,8 @@ impl Look {
             style.border = blend_line(base.border, to, t);
         }
         if let Some(to) = self.border_sides {
-            style.border_sides = std::array::from_fn(|i| blend_line(base.border_sides[i], to[i], t));
+            style.border_sides =
+                std::array::from_fn(|i| blend_line(base.border_sides[i], to[i], t));
         }
         if let Some(to) = self.border_style.filter(|_| t >= 0.5) {
             style.border_style = to;

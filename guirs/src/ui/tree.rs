@@ -842,17 +842,22 @@ mod tests {
             .accessibility()
             .nodes
             .iter()
-            .find(|(_, n)| {
-                n.role() == accesskit::Role::TreeItem && n.label() == Some("main.rs")
-            })
+            .find(|(_, n)| n.role() == accesskit::Role::TreeItem && n.label() == Some("main.rs"))
             .unwrap()
             .1
             .bounds()
             .unwrap();
-        ctx.input.pointer = Some((((item.x0 + item.x1) / 2.0) as f32, ((item.y0 + item.y1) / 2.0) as f32));
+        ctx.input.pointer = Some((
+            ((item.x0 + item.x1) / 2.0) as f32,
+            ((item.y0 + item.y1) / 2.0) as f32,
+        ));
         ctx.input.secondary = true;
         ctx.frame(&mut target, &mut app);
         ctx.frame(&mut target, &mut app);
-        assert_eq!(menus(&ctx), 1, "the tree's context menu opens on a secondary click");
+        assert_eq!(
+            menus(&ctx),
+            1,
+            "the tree's context menu opens on a secondary click"
+        );
     }
 }

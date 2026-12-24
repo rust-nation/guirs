@@ -49,9 +49,7 @@ fn sweep() {
 fn push(field: *mut AnyObject, event: TextEvent) {
     sweep();
     let window = BRIDGES.with_borrow(|bridges| {
-        let bridge = bridges
-            .values()
-            .find(|bridge| bridge.field.as_ptr() == field.cast_const())?;
+        let bridge = bridges.values().find(|bridge| bridge.field.as_ptr() == field.cast_const())?;
         if !bridge.focused {
             return None;
         }

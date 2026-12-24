@@ -594,11 +594,7 @@ impl Tree {
                 match axis {
                     Axis::X => self.break_lines(i, inner),
                     Axis::Y
-                        if self
-                            .nodes[i]
-                            .tracks
-                            .as_ref()
-                            .is_some_and(|t| !t.columns.is_empty()) =>
+                        if self.nodes[i].tracks.as_ref().is_some_and(|t| !t.columns.is_empty()) =>
                     {
                         self.grid_rows(i, inner)
                     }
@@ -945,8 +941,9 @@ impl Tree {
             let c = &mut self.nodes[child as usize];
             if !c.detached() {
                 let span = c.style.col_span.clamp(1, count) as usize;
-                let spanned = widths[c.column as usize..c.column as usize + span].iter().sum::<f32>()
-                    + gap * (span as f32 - 1.0);
+                let spanned =
+                    widths[c.column as usize..c.column as usize + span].iter().sum::<f32>()
+                        + gap * (span as f32 - 1.0);
                 let (before, after) = margins(&c.style, Axis::X);
                 c.rect.w = clamp(&c.style, Axis::X, spanned - before - after);
             }
@@ -1226,8 +1223,8 @@ impl Tree {
             } else {
                 let start = (c.line as usize).min(heights.len());
                 let last = (start + c.row_span.max(1) as usize).min(heights.len());
-                let box_height = heights[start..last].iter().sum::<f32>()
-                    + gap_y * (last - start - 1) as f32;
+                let box_height =
+                    heights[start..last].iter().sum::<f32>() + gap_y * (last - start - 1) as f32;
                 let align = c.style.align_self.unwrap_or(style.cross);
                 let (above, _) = margins(&c.style, Axis::Y);
                 let (before, _) = margins(&c.style, Axis::X);
@@ -1631,7 +1628,11 @@ mod grid_tracks_tests {
         let b = t.leaf(Style::default(), (10.0, 20.0));
         t.close();
         t.layout();
-        assert_eq!(rect(&t, a), (0.0, 0.0, 140.0, 20.0), "fr takes what is left");
+        assert_eq!(
+            rect(&t, a),
+            (0.0, 0.0, 140.0, 20.0),
+            "fr takes what is left"
+        );
         assert_eq!(rect(&t, b), (150.0, 0.0, 50.0, 20.0), "px keeps its size");
     }
 

@@ -455,9 +455,7 @@ mod tests {
                 .add(tag, "save = Enregistrer")
                 .check();
             assert!(
-                problems
-                    .iter()
-                    .any(|p| p.contains("not a valid BCP-47 language tag")),
+                problems.iter().any(|p| p.contains("not a valid BCP-47 language tag")),
                 "{tag}: {problems:#?}"
             );
         }

@@ -97,8 +97,7 @@ pub(crate) fn show_file_dialog(dialog: FileDialog, done: Done) {
         set("webkitdirectory", "");
     }
     // An `Element` inherits `addEventListener` and `click` rather than having them typed.
-    let (Some(listen), Some(click)) =
-        (method(&input, "addEventListener"), method(&input, "click"))
+    let (Some(listen), Some(click)) = (method(&input, "addEventListener"), method(&input, "click"))
     else {
         error("this page cannot open a file chooser");
         done(None);
@@ -116,10 +115,7 @@ pub(crate) fn show_file_dialog(dialog: FileDialog, done: Done) {
     });
     let mut watched = true;
     for event in ["change", "cancel"] {
-        watched &=
-            listen
-                .call2(&input, &JsValue::from_str(event), handler.as_js_value())
-                .is_ok();
+        watched &= listen.call2(&input, &JsValue::from_str(event), handler.as_js_value()).is_ok();
     }
     if watched && click.call0(&input).is_ok() {
         OPEN.with_borrow_mut(|open| {
@@ -172,15 +168,11 @@ fn accept_attribute(dialog: &FileDialog) -> Option<String> {
 fn chosen_files(event: &JsValue) -> Option<Vec<(String, Option<String>)>> {
     let target = js_sys::Reflect::get(event, &JsValue::from_str("target")).ok()?;
     let files = js_sys::Reflect::get(&target, &JsValue::from_str("files")).ok()?;
-    let length = js_sys::Reflect::get(&files, &JsValue::from_str("length"))
-        .ok()?
-        .as_f64()? as u32;
+    let length = js_sys::Reflect::get(&files, &JsValue::from_str("length")).ok()?.as_f64()? as u32;
     (0..length)
         .map(|index| {
             let file = js_sys::Reflect::get(&files, &JsValue::from_f64(f64::from(index))).ok()?;
-            let name = js_sys::Reflect::get(&file, &JsValue::from_str("name"))
-                .ok()?
-                .as_string()?;
+            let name = js_sys::Reflect::get(&file, &JsValue::from_str("name")).ok()?.as_string()?;
             let relative = js_sys::Reflect::get(&file, &JsValue::from_str("webkitRelativePath"))
                 .ok()
                 .and_then(|path| path.as_string())
@@ -247,9 +239,7 @@ fn read_system_text() {
     let promise = clipboard.read_text();
     READ.with(|read| {
         IGNORE.with(|ignore| {
-            drop(
-                promise.then(read).catch(ignore),
-            );
+            drop(promise.then(read).catch(ignore));
         });
     });
 }
@@ -387,10 +377,7 @@ mod tests {
 
     #[test]
     fn chosen_files_outside_a_folder_report_their_names() {
-        assert_eq!(
-            chosen_paths([("a.png".to_owned(), None)]),
-            ["a.png".into()]
-        );
+        assert_eq!(chosen_paths([("a.png".to_owned(), None)]), ["a.png".into()]);
     }
 
     #[test]

@@ -402,7 +402,10 @@ mod tests {
     fn dynamic_window_setters_reach_the_frame_output_once() {
         let mut target = Offscreen::new(200.0, 100.0, 1.0).unwrap();
         let mut ctx = Context::new(Theme::light());
-        let mut app = Sizer { set: true, clear: false };
+        let mut app = Sizer {
+            set: true,
+            clear: false,
+        };
 
         let output = ctx.frame(&mut target, &mut app);
         assert_eq!(output.window_min_size, Some((480.0, 320.0)));
