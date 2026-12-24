@@ -1,0 +1,115 @@
+use std::cell::Cell;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use windows::Win32::Foundation::POINTL;
+use windows::Win32::System::Com::IDataObject;
+use windows::Win32::System::Ole::{
+    DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_MOVE, DROPEFFECT_NONE, IDropTarget,
+};
+use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
+use windows_sys::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WS_POPUP};
+
+use super::{DropState, Shared, Target};
+
+/// A window without a frame, whose client area starts where it does.
+fn window() -> windows_sys::Win32::Foundation::HWND {
+    let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+    // SAFETY: a plain window of a system class, destroyed by the caller.
+    unsafe {
+        CreateWindowExW(
+            0,
+            class.as_ptr(),
+            class.as_ptr(),
+            WS_POPUP,
+            100,
+            50,
+            200,
+            100,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null(),
+        )
+    }
+}
+
+#[test]
+fn what_is_dragged_over_a_window_is_reported_where_it_is_and_taken_on_a_drop() {
+    let handle = window();
+    assert!(!handle.is_null());
+    let redraws = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&redraws);
+    let shared = Arc::new(Shared {
+        handle,
+        scale: Box::new(|| 2.0),
+        redraw: Box::new(move || {
+            counted.fetch_add(1, Ordering::Relaxed);
+        }),
+        state: DropState::default(),
+        kinds: Cell::default(),
+    });
+    let target: IDropTarget = Target(Arc::clone(&shared)).into();
+    let data: IDataObject = super::super::drag::Data::new(&crate::drag_out::DragOut {
+        text: Some("a link\r\nsecond line".into()),
+        files: Vec::new(),
+    })
+    .into();
+    let keys = MODIFIERKEYS_FLAGS(0);
+    let at = POINTL { x: 120, y: 70 };
+    let mut effect = DROPEFFECT_COPY | DROPEFFECT_MOVE;
+
+    // SAFETY: the target is ours, the data object is live and the effect is a valid pointer.
+    unsafe { target.DragEnter(&data, keys, at, &mut effect) }.unwrap();
+    assert_eq!(effect, DROPEFFECT_COPY, "taken as a copy, never a move");
+    let drops = shared.state.take().unwrap();
+    let hover = drops.hover.unwrap();
+    assert_eq!((hover.kinds.files, hover.kinds.text), (false, true));
+    assert_eq!(hover.at, (10.0, 10.0));
+    assert!(redraws.load(Ordering::Relaxed) > 0);
+
+    let mut effect = DROPEFFECT_COPY;
+    // SAFETY: as above.
+    unsafe { target.Drop(&data, keys, at, &mut effect) }.unwrap();
+    assert_eq!(effect, DROPEFFECT_COPY);
+    let drops = shared.state.take().unwrap();
+    assert_eq!(drops.hover, None);
+    assert_eq!(drops.text.as_deref(), Some("a link\nsecond line"));
+    assert_eq!(drops.at, Some((10.0, 10.0)));
+
+    let files: IDataObject = super::super::drag::Data::new(&crate::drag_out::DragOut {
+        text: None,
+        files: vec![
+            PathBuf::from("C:\\Temp\\a.txt"),
+            PathBuf::from("C:\\Temp\\b.txt"),
+        ],
+    })
+    .into();
+    let mut effect = DROPEFFECT_COPY;
+    // SAFETY: as above.
+    unsafe { target.DragEnter(&files, keys, at, &mut effect) }.unwrap();
+    assert_eq!(
+        shared.state.take().unwrap().hover.map(|h| (h.kinds.files, h.kinds.text)),
+        Some((true, false))
+    );
+    // SAFETY: as above.
+    unsafe { target.Drop(&files, keys, at, &mut effect) }.unwrap();
+    let paths = shared.state.take().unwrap().files;
+    assert_eq!(
+        paths,
+        [
+            PathBuf::from("C:\\Temp\\a.txt"),
+            PathBuf::from("C:\\Temp\\b.txt")
+        ]
+    );
+
+    let mut effect: DROPEFFECT = DROPEFFECT_MOVE;
+    // SAFETY: as above.
+    unsafe { target.DragEnter(&data, keys, at, &mut effect) }.unwrap();
+    assert_eq!(effect, DROPEFFECT_NONE);
+    assert_eq!(shared.state.take().unwrap().hover, None);
+
+    // SAFETY: the window made above.
+    unsafe { DestroyWindow(handle) };
+}
