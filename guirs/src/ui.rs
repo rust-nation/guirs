@@ -44,7 +44,7 @@ mod steps;
 mod switch;
 mod table;
 mod tabs;
-mod text;
+pub(crate) mod text;
 pub(crate) mod text_input;
 mod text_menu;
 mod time_input;
@@ -231,6 +231,7 @@ pub(crate) struct TextSpec {
     text: Range<u32>,
     font: Font,
     color: Color,
+    decorations: text::Decorations,
     wrap: bool,
     /// Wraps to at most this many lines.
     line_clamp: Option<u32>,
@@ -1237,6 +1238,7 @@ impl<'a> Ui<'a> {
             line_height: None,
             align: Align::Start,
             width: Sizing::Fit,
+            decorations: Default::default(),
         })
     }
 
@@ -1277,6 +1279,7 @@ impl<'a> Ui<'a> {
             text: spec.text,
             font: face,
             color: spec.color,
+            decorations: spec.decorations,
             wrap,
             line_clamp: spec.line_clamp,
             lines: 0..0,

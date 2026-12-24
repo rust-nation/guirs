@@ -27,6 +27,28 @@ impl InheritedFont {
     }
 }
 
+/// The lines a text draws over its glyphs: an underline, an overline and a line through.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct Decorations {
+    pub(crate) underline: bool,
+    pub(crate) overline: bool,
+    pub(crate) line_through: bool,
+    /// `None` takes the text's color.
+    pub(crate) color: Option<Color>,
+    /// In logical pixels; `None` for the font's own.
+    pub(crate) thickness: Option<f32>,
+    /// How far the underline sits below the baseline, in logical pixels; `None` for the font's
+    /// own.
+    pub(crate) underline_offset: Option<f32>,
+}
+
+impl Decorations {
+    /// Whether any line is set.
+    pub(crate) fn any(self) -> bool {
+        self.underline || self.overline || self.line_through
+    }
+}
+
 documented! {
     "A piece of text, declared with [`Ui::text`], [`Ui::heading`] or [`Ui::title`]."; "let danger = ui.theme().danger;\nui.text(\"Insufficient balance\").font_bold().text_color(danger);\nui.text(\"Order 20261118\").mono().selectable();\nui.text(\"Shortened when it does not fit on one line\").truncate().muted();";
     #[derive(Debug)]
@@ -72,6 +94,7 @@ impl<'a> Ui<'a> {
             line_height: None,
             align: Align::Start,
             width: Sizing::Fit,
+            decorations: Decorations::default(),
         };
         let text = Text {
             id,
@@ -191,6 +214,50 @@ impl Element<'_, '_, Text> {
         muted() {
             let muted = self.ui.ctx.theme.muted_foreground;
             self.text_color(muted)
+        }
+    }
+
+    self_method! { (self); doc "An underline under the text."; ex "ui.text(\"Deleted forever\").underline();";
+        underline() {
+            self.with(|t| t.spec.decorations.underline = true)
+        }
+    }
+
+    self_method! { (self); doc "No underline: undoes [`underline`](Self::underline)."; ex "ui.text(\"Plain\").no_underline();";
+        no_underline() {
+            self.with(|t| t.spec.decorations.underline = false)
+        }
+    }
+
+    self_method! { (self); doc "A line over the top of the text."; ex "ui.text(\"Heading\").overline();";
+        overline() {
+            self.with(|t| t.spec.decorations.overline = true)
+        }
+    }
+
+    self_method! { (self); doc "A line through the middle of the text."; ex "ui.text(\"Done\").line_through();";
+        line_through() {
+            self.with(|t| t.spec.decorations.line_through = true)
+        }
+    }
+
+    self_method! { (self); doc "The color of the underline, the overline and the line through. Without it, they take\nthe text's color."; ex "let danger = ui.theme().danger;\nui.text(\"Out of stock\").line_through().decoration_color(danger);";
+        decoration_color(color: Color) {
+            self.with(|t| t.spec.decorations.color = Some(color))
+        }
+    }
+
+    self_method! { (self); doc "The thickness of the text decorations in logical pixels, at a text scale of 1. Without\nit, the font size decides."; ex "ui.text(\"Struck out\").line_through().decoration_thickness(2);";
+        decoration_thickness(thickness: impl Length) {
+            let thickness = thickness.px() * self.ui.ctx.theme.text_scale;
+            self.with(|t| t.spec.decorations.thickness = Some(thickness))
+        }
+    }
+
+    self_method! { (self); doc "How far the underline sits below the baseline, in logical pixels at a text scale of 1.\nWithout it, the font decides."; ex "ui.text(\"Far under\").underline().underline_offset(4);";
+        underline_offset(offset: impl Length) {
+            let offset = offset.px() * self.ui.ctx.theme.text_scale;
+            self.with(|t| t.spec.decorations.underline_offset = Some(offset))
         }
     }
 
@@ -374,5 +441,94 @@ impl Widget for Text {
             access.value = text;
         }
         response
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use guirs_render::Color;
+
+    use super::Decorations;
+    use crate::context::Context;
+    use crate::element::Content;
+    use crate::offscreen::Offscreen;
+    use crate::theme::Theme;
+    use crate::ui::Ui;
+
+    struct Scene<F: Fn(&mut Ui<'_>)>(F);
+
+    impl<F: Fn(&mut Ui<'_>) + 'static> crate::app::App for Scene<F> {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            (self.0)(ui);
+        }
+    }
+
+    /// Draws one frame with `draw`, and returns the decorations and color of its text.
+    fn text_of(draw: impl Fn(&mut Ui<'_>) + 'static) -> (Decorations, Color) {
+        text_in(Theme::light(), draw)
+    }
+
+    fn text_in(theme: Theme, draw: impl Fn(&mut Ui<'_>) + 'static) -> (Decorations, Color) {
+        let mut target = Offscreen::new(120.0, 40.0, 1.0).unwrap();
+        let mut ctx = Context::new(theme);
+        // A window scales its theme by the application's `TextScale`; do the same here, for
+        // `Context::new` normalizes the theme's own `text_scale` away.
+        if theme.text_scale != 1.0 {
+            ctx.set_text_scale(crate::app::TextScale::Fixed(theme.text_scale));
+        }
+        ctx.frame(&mut target, &mut Scene(draw));
+        let content = ctx.elements.iter().find(|e| matches!(e, Content::Text { .. })).unwrap();
+        match content {
+            Content::Text {
+                color, decorations, ..
+            } => (*decorations, *color),
+            _ => unreachable!(),
+        }
+    }
+
+    #[test]
+    fn plain_text_has_no_decorations() {
+        let (d, _) = text_of(|ui| {
+            ui.text("Plain");
+        });
+        assert_eq!(d, Decorations::default());
+    }
+
+    #[test]
+    fn decorations_set_their_kinds_and_no_underline_clears_the_underline() {
+        let (d, _) = text_of(|ui| {
+            ui.text("Marked").underline().overline().line_through();
+        });
+        assert!(d.underline && d.overline && d.line_through);
+
+        let (d, _) = text_of(|ui| {
+            ui.text("Marked").underline().no_underline();
+        });
+        assert!(!d.underline && !d.overline && !d.line_through);
+    }
+
+    #[test]
+    fn decoration_color_thickness_and_offset_reach_the_content() {
+        let red = Color::hex(0xdc2626);
+        let (d, _) = text_of(move |ui| {
+            ui.text("Marked")
+                .underline()
+                .decoration_color(red)
+                .decoration_thickness(2)
+                .underline_offset(4);
+        });
+        assert_eq!(d.color, Some(red));
+        assert_eq!(d.thickness, Some(2.0));
+        assert_eq!(d.underline_offset, Some(4.0));
+    }
+
+    #[test]
+    fn decoration_lengths_follow_the_text_scale() {
+        let mut theme = Theme::light();
+        theme.text_scale = 2.0;
+        let (d, _) = text_in(theme, |ui| {
+            ui.text("Marked").underline().decoration_thickness(2).underline_offset(4);
+        });
+        assert_eq!((d.thickness, d.underline_offset), (Some(4.0), Some(8.0)));
     }
 }

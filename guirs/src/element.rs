@@ -79,6 +79,7 @@ use guirs_render::{Color, Font, Frame, PathList, Rect};
 use crate::style::Align;
 use crate::ui::Bitmap;
 use crate::ui::IconName;
+use crate::ui::text::Decorations;
 use crate::wrap::LineBox;
 
 #[derive(Debug, Clone)]
@@ -90,6 +91,8 @@ pub(crate) enum Content {
         text: Range<u32>,
         font: Font,
         color: Color,
+        /// The lines drawn over the glyphs: underline, overline and line through.
+        decorations: Decorations,
         /// Wraps to the container's width.
         wrap: bool,
         /// Wraps to at most this many lines.
