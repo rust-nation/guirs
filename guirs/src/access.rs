@@ -10,6 +10,7 @@ use accesskit::{
 };
 
 use crate::context::Context;
+use crate::edit::Cursor;
 use crate::id::{Id, IdSet};
 use crate::input::{Key, Shortcut};
 use crate::layout::NONE;
@@ -108,10 +109,22 @@ impl Access {
     }
 
     fn actions(&self) -> impl Iterator<Item = Action> + '_ {
-        actions(self.role).iter().copied().filter(|&action| {
-            (!self.disabled || self.focus_only && action == Action::Focus)
-                && (!self.read_only || action != Action::SetValue)
-        })
+        let base = actions(self.role);
+        // A section offers expanding while collapsed and collapsing while expanded.
+        let expandable = self.role == Role::Button && self.expanded.is_some();
+        let opens_menu = base.contains(&Action::Click) || base.contains(&Action::Focus);
+        let editable = matches!(self.role, Role::TextInput | Role::MultilineTextInput);
+        base.iter()
+            .copied()
+            .chain((!base.is_empty()).then_some(Action::ScrollIntoView))
+            .chain(opens_menu.then_some(Action::ShowContextMenu))
+            .chain(editable.then_some(Action::SetTextSelection))
+            .chain((expandable && self.expanded != Some(true)).then_some(Action::Expand))
+            .chain((expandable && self.expanded == Some(true)).then_some(Action::Collapse))
+            .filter(|&action| {
+                (!self.disabled || self.focus_only && action == Action::Focus)
+                    && (!self.read_only || action != Action::SetValue)
+            })
     }
 }
 
@@ -354,7 +367,7 @@ impl Context {
     }
 
     fenced! {
-        "Performs an action requested by assistive technology and returns whether it is supported.\n\nSupports click, focus, setting input text and stepping a slider, applied next frame in the\norder they arrived, each to its own target."; "# struct Hello;\n# impl guirs::App for Hello {\n#     fn ui(&mut self, ui: &mut guirs::Ui<'_>) {\n#         ui.button(\"Hello\");\n#     }\n# }\n# fn main() -> Result<(), guirs::Error> {\n# let mut target = guirs::Offscreen::new(200.0, 100.0, 1.0)?;\n# let mut ctx = guirs::Context::new(guirs::Theme::light());\n# let mut app = Hello;\n# ctx.frame(&mut target, &mut app);\nuse guirs::accesskit::{Action, ActionRequest, Role, TreeId};\n\nlet tree = ctx.accessibility();\nlet (button, _) = tree.nodes.iter().find(|(_, node)| node.role() == Role::Button).unwrap();\nlet request = ActionRequest {\n    action: Action::Click,\n    target_tree: TreeId::ROOT,\n    target_node: *button,\n    data: None,\n};\nassert!(ctx.accessibility_action(request));\nctx.frame(&mut target, &mut app);\n# Ok(())\n# }";
+        "Performs an action requested by assistive technology and returns whether it is supported.\n\nSupports click, focus, setting input text and stepping a slider, expanding and collapsing a\nsection, scrolling a widget into view, opening its context menu and setting a text selection,\napplied next frame in the order they arrived, each to its own target."; "# struct Hello;\n# impl guirs::App for Hello {\n#     fn ui(&mut self, ui: &mut guirs::Ui<'_>) {\n#         ui.button(\"Hello\");\n#     }\n# }\n# fn main() -> Result<(), guirs::Error> {\n# let mut target = guirs::Offscreen::new(200.0, 100.0, 1.0)?;\n# let mut ctx = guirs::Context::new(guirs::Theme::light());\n# let mut app = Hello;\n# ctx.frame(&mut target, &mut app);\nuse guirs::accesskit::{Action, ActionRequest, Role, TreeId};\n\nlet tree = ctx.accessibility();\nlet (button, _) = tree.nodes.iter().find(|(_, node)| node.role() == Role::Button).unwrap();\nlet request = ActionRequest {\n    action: Action::Click,\n    target_tree: TreeId::ROOT,\n    target_node: *button,\n    data: None,\n};\nassert!(ctx.accessibility_action(request));\nctx.frame(&mut target, &mut app);\n# Ok(())\n# }";
         pub fn accessibility_action(&mut self, request: ActionRequest) -> bool {
             let Some(target) = self.access_target(Id(request.target_node.0), request.action) else {
                 return false;
@@ -381,6 +394,26 @@ impl Context {
                 }
                 Action::Increment => AccessRequest::Step(Key::Up),
                 Action::Decrement => AccessRequest::Step(Key::Down),
+                // A section toggles as a click on its title does.
+                Action::Expand | Action::Collapse => AccessRequest::Click,
+                Action::ScrollIntoView => AccessRequest::ScrollIntoView,
+                Action::ShowContextMenu => AccessRequest::ShowContextMenu,
+                Action::SetTextSelection => {
+                    let Some(ActionData::SetTextSelection(selection)) = request.data else {
+                        return false;
+                    };
+                    // The positions count characters of the target's value; the selection is in
+                    // bytes.
+                    let value =
+                        &self.strings[target.value.start as usize..target.value.end as usize];
+                    let at = |index: usize| {
+                        value.chars().take(index).map(char::len_utf8).sum::<usize>()
+                    };
+                    AccessRequest::SetTextSelection(Cursor::span(
+                        at(selection.anchor.character_index),
+                        at(selection.focus.character_index),
+                    ))
+                }
                 _ => return false,
             };
             self.access_requests.push_back((id, pending));
@@ -417,18 +450,33 @@ impl Context {
                 self.focus = Some(id);
                 self.input.keys.push(key);
             }
+            AccessRequest::ScrollIntoView => self.reveal = Some(id),
+            AccessRequest::ShowContextMenu => {
+                let at = self.input.pointer.unwrap_or_else(|| {
+                    self.rects_of(id).map_or((0.0, 0.0), |(visible, _)| (visible.x, visible.y))
+                });
+                self.menus.insert(id, (at, self.frames));
+            }
+            AccessRequest::SetTextSelection(cursor) => self.text_selection = Some((id, cursor)),
         }
         true
     }
 }
 
 /// An action from assistive technology waiting for its pass.
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum AccessRequest {
     Click,
     Focus,
     SetValue(String),
     /// A key the target steps with.
     Step(Key),
+    /// A widget to scroll into view.
+    ScrollIntoView,
+    /// The context menu of a widget to open.
+    ShowContextMenu,
+    /// The selection to set, from the anchor to the caret, in bytes.
+    SetTextSelection(Cursor),
 }
 
 impl AccessRequest {
@@ -439,6 +487,9 @@ impl AccessRequest {
             Self::SetValue(_) => Action::SetValue,
             Self::Step(Key::Up) => Action::Increment,
             Self::Step(_) => Action::Decrement,
+            Self::ScrollIntoView => Action::ScrollIntoView,
+            Self::ShowContextMenu => Action::ShowContextMenu,
+            Self::SetTextSelection(_) => Action::SetTextSelection,
         }
     }
 }
@@ -476,5 +527,144 @@ fn actions(role: Role) -> &'static [Action] {
         ],
         Role::TabList | Role::Splitter | Role::TitleBar => &[Action::Focus],
         _ => &[],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Theme;
+
+    /// A context with one shown widget whose value is `text`, as `set` adjusts it.
+    fn context(node: u32, role: Role, text: &str, set: impl FnOnce(&mut Access)) -> Context {
+        let mut ctx = Context::new(Theme::light());
+        let mut a = Access::new(Id(u64::from(node)), node, role);
+        ctx.strings.push_str(text);
+        a.value = 0..ctx.strings.len() as u32;
+        set(&mut a);
+        ctx.access.push(a);
+        while ctx.layers.len() <= node as usize {
+            ctx.layers.push(0);
+        }
+        ctx
+    }
+
+    fn request(action: Action, node: u32, data: Option<ActionData>) -> ActionRequest {
+        ActionRequest {
+            action,
+            target_tree: TreeId::ROOT,
+            target_node: NodeId(u64::from(node)),
+            data,
+        }
+    }
+
+    #[test]
+    fn a_collapsed_section_advertises_expand_and_routes_it_to_the_toggle() {
+        let mut ctx = context(3, Role::Button, "", |a| a.expanded = Some(false));
+        assert!(ctx.access[0].actions().any(|a| a == Action::Expand));
+        assert!(ctx.accessibility_action(request(Action::Expand, 3, None)));
+        assert_eq!(
+            ctx.access_requests.front().map(|(_, r)| r),
+            Some(&AccessRequest::Click)
+        );
+        assert!(ctx.apply_access_request());
+        assert_eq!(ctx.clicked, Some(Id(3)));
+        assert_eq!(ctx.clicks, 1);
+        // Already collapsed: collapsing again is not offered.
+        assert!(!ctx.access[0].actions().any(|a| a == Action::Collapse));
+        assert!(!ctx.accessibility_action(request(Action::Collapse, 3, None)));
+    }
+
+    #[test]
+    fn an_expanded_section_advertises_collapse_and_routes_it_to_the_toggle() {
+        let mut ctx = context(3, Role::Button, "", |a| a.expanded = Some(true));
+        assert!(ctx.access[0].actions().any(|a| a == Action::Collapse));
+        assert!(ctx.accessibility_action(request(Action::Collapse, 3, None)));
+        assert_eq!(
+            ctx.access_requests.front().map(|(_, r)| r),
+            Some(&AccessRequest::Click)
+        );
+        assert!(ctx.apply_access_request());
+        assert_eq!(ctx.clicked, Some(Id(3)));
+        // Already expanded: expanding again is not offered.
+        assert!(!ctx.access[0].actions().any(|a| a == Action::Expand));
+        assert!(!ctx.accessibility_action(request(Action::Expand, 3, None)));
+    }
+
+    #[test]
+    fn a_plain_or_disabled_button_offers_neither_expand_nor_collapse() {
+        let mut ctx = context(3, Role::Button, "", |_| {});
+        assert!(!ctx.access[0].actions().any(|a| matches!(a, Action::Expand | Action::Collapse)));
+        assert!(!ctx.accessibility_action(request(Action::Expand, 3, None)));
+        let mut ctx = context(3, Role::Button, "", |a| {
+            a.expanded = Some(false);
+            a.disabled = true;
+        });
+        assert!(!ctx.access[0].actions().any(|a| a == Action::Expand));
+        assert!(!ctx.accessibility_action(request(Action::Expand, 3, None)));
+    }
+
+    #[test]
+    fn a_scroll_into_view_request_reveals_the_widget() {
+        let mut ctx = context(3, Role::Button, "", |_| {});
+        assert!(ctx.access[0].actions().any(|a| a == Action::ScrollIntoView));
+        assert!(ctx.accessibility_action(request(Action::ScrollIntoView, 3, None)));
+        assert_eq!(
+            ctx.access_requests.front().map(|(_, r)| r),
+            Some(&AccessRequest::ScrollIntoView)
+        );
+        assert!(ctx.apply_access_request());
+        assert_eq!(ctx.reveal, Some(Id(3)));
+    }
+
+    #[test]
+    fn a_show_context_menu_request_opens_the_menu_of_its_target() {
+        let mut ctx = context(3, Role::Button, "", |_| {});
+        assert!(ctx.access[0].actions().any(|a| a == Action::ShowContextMenu));
+        assert!(ctx.accessibility_action(request(Action::ShowContextMenu, 3, None)));
+        assert_eq!(
+            ctx.access_requests.front().map(|(_, r)| r),
+            Some(&AccessRequest::ShowContextMenu)
+        );
+        assert!(ctx.apply_access_request());
+        assert!(ctx.menus.contains_key(&Id(3)));
+    }
+
+    #[test]
+    fn a_set_text_selection_request_selects_the_text_of_its_target() {
+        let mut ctx = context(3, Role::MultilineTextInput, "héllo wörld", |_| {});
+        assert!(ctx.access[0].actions().any(|a| a == Action::SetTextSelection));
+        let selection = accesskit::TextSelection {
+            anchor: accesskit::TextPosition {
+                node: NodeId(9),
+                character_index: 1,
+            },
+            focus: accesskit::TextPosition {
+                node: NodeId(3),
+                character_index: 4,
+            },
+        };
+        assert!(ctx.accessibility_action(request(
+            Action::SetTextSelection,
+            3,
+            Some(ActionData::SetTextSelection(selection))
+        )));
+        // Character 4 of "héllo wörld" is byte 5, past the two-byte 'é'.
+        assert_eq!(
+            ctx.access_requests.front().map(|(_, r)| r),
+            Some(&AccessRequest::SetTextSelection(Cursor::span(1, 5)))
+        );
+        assert!(ctx.apply_access_request());
+        assert_eq!(ctx.text_selection, Some((Id(3), Cursor::span(1, 5))));
+        // Without the selection there is nothing to set.
+        assert!(!ctx.accessibility_action(request(Action::SetTextSelection, 3, None)));
+    }
+
+    #[test]
+    fn a_widget_without_actions_offers_none_of_the_new_ones() {
+        let mut ctx = context(3, Role::Window, "", |_| {});
+        assert!(!ctx.access[0].actions().any(|_| true));
+        assert!(!ctx.accessibility_action(request(Action::ScrollIntoView, 3, None)));
+        assert!(!ctx.accessibility_action(request(Action::ShowContextMenu, 3, None)));
     }
 }
