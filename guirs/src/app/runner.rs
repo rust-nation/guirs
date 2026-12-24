@@ -332,7 +332,7 @@ impl<A: App> Runner<A> {
             attributes = platform::parent_attributes(attributes, parent);
         }
         let window = event_loop.create_window(attributes);
-        let window = Arc::new(window.map_err(|e| Error(e.to_string()))?);
+        let window = Arc::new(window.map_err(|e| Error::Window(e.to_string()))?);
         if let Some((_, parent)) = &parent {
             platform::set_parent(&window, parent);
         }
@@ -357,7 +357,7 @@ impl<A: App> Runner<A> {
             ),
             None => Renderer::new(Arc::clone(&window), background, &self.shared.fonts),
         };
-        let mut renderer = renderer.map_err(|e| Error(e.to_string()))?;
+        let mut renderer = renderer.map_err(Error::from)?;
         renderer.set_transparent(transparent);
         if main {
             self.shared.mark("renderer created");
@@ -561,7 +561,7 @@ impl<A: App> Runner<A> {
         self.sync_windows();
         let index = self.views.len() - 1;
         if let Err(error) = self.create(event_loop, index) {
-            eprintln!("guirs: cannot open the window: {}", error.0);
+            eprintln!("guirs: cannot open the window: {error}");
             self.views.remove(index);
             self.sync_windows();
         }

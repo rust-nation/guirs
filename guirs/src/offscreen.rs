@@ -18,7 +18,7 @@ impl Offscreen {
             let renderer = Renderer::offscreen(width, height, scale, Color::hex(0xffffff));
             renderer
                 .map(|renderer| Offscreen { renderer })
-                .map_err(|e| Error(e.to_string()))
+                .map_err(Error::from)
         }
     }
 
@@ -34,7 +34,7 @@ impl Offscreen {
             let renderer = Renderer::offscreen_with(width, height, scale, background, fonts);
             renderer
                 .map(|renderer| Offscreen { renderer })
-                .map_err(|e| Error(e.to_string()))
+                .map_err(Error::from)
         }
     }
 

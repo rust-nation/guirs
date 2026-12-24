@@ -778,17 +778,96 @@ impl Options {
 
 fenced! {
     "Why running failed."; "use guirs::Offscreen;\n\nif let Err(error) = Offscreen::new(200.0, 100.0, 1.0) {\n    eprintln!(\"cannot create the drawing target: {error}\");\n}";
+    /// Why running failed.
+    ///
+    /// Since roadmap phase 5.4 this is a typed enum; before, it was a struct
+    /// wrapping a string. This is a public API change: code that relied on the
+    /// struct must now match the variants below. New variants may be added over
+    /// time, so match with a wildcard arm (`_`) to stay forward-compatible.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use guirs::Error;
+    ///
+    /// if let Err(error) = guirs::Offscreen::new(200.0, 100.0, 1.0) {
+    ///     match error {
+    ///         Error::Font(reason) => eprintln!("no font: {reason}"),
+    ///         _ => eprintln!("cannot run: {error}"),
+    ///     }
+    /// }
+    /// ```
     #[derive(Debug)]
-    pub struct Error(pub(crate) String);
+    #[non_exhaustive]
+    pub enum Error {
+        /// No usable font was found; the reason.
+        Font(String),
+        /// A window could not be created or run; the platform's description.
+        Window(String),
+        /// The event loop could not be created or run; the platform's description.
+        EventLoop(String),
+        /// Reading or writing a file failed.
+        Io(std::io::Error),
+        /// Anything else, with the platform's or renderer's description.
+        Other(String),
+    }
+}
+
+impl Error {
+    /// Builds an [`Error::Other`] from any message, so a caller that only has
+    /// a description needs no variant choice.
+    pub fn other(message: impl Into<String>) -> Self {
+        Self::Other(message.into())
+    }
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
+        match self {
+            Error::Font(reason)
+            | Error::Window(reason)
+            | Error::EventLoop(reason)
+            | Error::Other(reason) => f.write_str(reason),
+            Error::Io(error) => std::fmt::Display::fmt(error, f),
+        }
     }
 }
 
-impl std::error::Error for Error {}
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Error::Io(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<std::io::Error> for Error {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+impl From<guirs_render::Error> for Error {
+    fn from(error: guirs_render::Error) -> Self {
+        match error {
+            guirs_render::Error::NoFont { .. } => Self::Font(error.to_string()),
+            _ => Self::Other(error.to_string()),
+        }
+    }
+}
+
+impl From<String> for Error {
+    fn from(message: String) -> Self {
+        Self::Other(message)
+    }
+}
+
+impl From<&str> for Error {
+    fn from(message: &str) -> Self {
+        Self::Other(message.to_string())
+    }
+}
 
 fenced! {
     doc "Opens the main window and runs `app` until it quits: by default once all windows close (see\n[`App::update`]), or with [`Ui::quit`].\n\n# Errors\n\nIf the event loop, window or renderer cannot be created, for example without a font."; tag "no_run"; ex "use guirs::{App, Options, Ui};\n\nstruct Hello;\n\nimpl App for Hello {\n    fn ui(&mut self, ui: &mut Ui<'_>) {\n        ui.heading(\"Hello\");\n    }\n}\n\nfn main() -> Result<(), guirs::Error> {\n    guirs::run(Options::new(\"Hello\").size(480, 320), Hello)\n}";
@@ -796,7 +875,9 @@ fenced! {
     pub fn run(options: Options, app: impl App) -> Result<(), Error> {
         let mut builder = EventLoop::<runner::Event>::with_user_event();
         crate::platform::prepare_event_loop(&mut builder);
-        let event_loop = builder.build().map_err(|e| Error(e.to_string()))?;
+        let event_loop = builder
+            .build()
+            .map_err(|e| Error::EventLoop(e.to_string()))?;
         drive(event_loop, options, app)
     }
 }
@@ -807,7 +888,9 @@ fenced! {
     pub fn run_in_background(options: Options, app: impl App) -> Result<(), Error> {
         let mut builder = EventLoop::<runner::Event>::with_user_event();
         crate::platform::prepare_event_loop(&mut builder);
-        let event_loop = builder.build().map_err(|e| Error(e.to_string()))?;
+        let event_loop = builder
+            .build()
+            .map_err(|e| Error::EventLoop(e.to_string()))?;
         let runner = Runner::new(options, app, event_loop.create_proxy(), false);
         run_loop(event_loop, runner)
     }
@@ -826,7 +909,7 @@ fenced! {
         let event_loop = EventLoop::<runner::Event>::with_user_event()
             .with_android_app(android)
             .build()
-            .map_err(|e| Error(e.to_string()))?;
+            .map_err(|e| Error::EventLoop(e.to_string()))?;
         drive(event_loop, options, app)
     }
 }
@@ -846,7 +929,7 @@ fn run_loop<A: App>(
     event_loop: EventLoop<runner::Event>,
     mut runner: Runner<A>,
 ) -> Result<(), Error> {
-    event_loop.run_app(&mut runner).map_err(|e| Error(e.to_string()))?;
+    event_loop.run_app(&mut runner).map_err(|e| Error::EventLoop(e.to_string()))?;
     runner.error.take().map_or(Ok(()), Err)
 }
 
@@ -930,5 +1013,69 @@ mod tests {
             [true, true, false],
             "hidden on its own"
         );
+    }
+
+    #[test]
+    fn error_variants_hold_their_reasons() {
+        assert!(matches!(Error::Font("no font".into()), Error::Font(_)));
+        assert!(matches!(
+            Error::Window("cannot create".into()),
+            Error::Window(_)
+        ));
+        assert!(matches!(
+            Error::EventLoop("cannot build".into()),
+            Error::EventLoop(_)
+        ));
+        assert!(matches!(Error::Other("surprise".into()), Error::Other(_)));
+        let io = Error::Io(std::io::Error::other("disk full"));
+        assert!(matches!(io, Error::Io(_)));
+    }
+
+    #[test]
+    fn error_display_prints_the_reason() {
+        assert_eq!(Error::Font("no font".into()).to_string(), "no font");
+        assert_eq!(
+            Error::Window("cannot create".into()).to_string(),
+            "cannot create"
+        );
+        assert_eq!(
+            Error::EventLoop("cannot build".into()).to_string(),
+            "cannot build"
+        );
+        assert_eq!(Error::Other("surprise".into()).to_string(), "surprise");
+        let io = Error::Io(std::io::Error::other("disk full"));
+        assert_eq!(io.to_string(), "disk full");
+    }
+
+    #[test]
+    fn io_errors_convert_into_the_io_variant() {
+        use std::error::Error as _;
+        let error = Error::from(std::io::Error::other("disk full"));
+        match &error {
+            Error::Io(inner) => {
+                assert_eq!(inner.to_string(), "disk full");
+                assert_eq!(
+                    error.source().map(|s| s.to_string()),
+                    Some("disk full".into())
+                );
+            }
+            _ => panic!("expected the Io variant"),
+        }
+    }
+
+    #[test]
+    fn renderer_errors_map_by_kind() {
+        let no_font = Error::from(guirs_render::Error::NoFont { tried: vec![] });
+        assert!(matches!(no_font, Error::Font(_)));
+        let surface = Error::from(guirs_render::Error::Surface("broken".into()));
+        assert!(matches!(surface, Error::Other(_)));
+    }
+
+    #[test]
+    fn other_builds_from_any_message() {
+        assert!(matches!(Error::other("a message"), Error::Other(_)));
+        assert!(matches!(Error::from("owned".to_string()), Error::Other(_)));
+        assert!(matches!(Error::from("borrowed"), Error::Other(_)));
+        assert_eq!(Error::other("a message").to_string(), "a message");
     }
 }
