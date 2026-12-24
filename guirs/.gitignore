@@ -1,0 +1,11 @@
+# Read-only copies of the sibling crates, for analysis. Not part of the build.
+.vendor/
+
+# An Obsidian vault that was committed by accident; kept out of the repo.
+guirs/
+
+# Failed downloads and stray tool output.
+windows-sdk.exe
+winsdksetup.exe
+Github/
+.cargo/
