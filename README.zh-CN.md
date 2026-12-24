@@ -12,7 +12,7 @@
     <a href="README.md">English</a>
   </p>
   <p>
-    <a href="https://github.com/DEEIX-AI/guirs/actions/workflows/ci.yml"><img src="https://github.com/DEEIX-AI/guirs/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+    <a href="https://github.com/rust-nation/guirs/actions/workflows/ci.yml"><img src="https://github.com/rust-nation/guirs/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License"></a>
     <a href="Cargo.toml"><img src="https://img.shields.io/badge/rust-1.89%2B-orange.svg" alt="Rust 1.89+"></a>
   </p>
@@ -120,7 +120,23 @@ cargo run --release -p guirs --example canvas   # 画布动画
 cargo run --release -p guirs --example icons    # 全部内置图标，可搜索
 cargo run --release -p guirs --example theme    # 外观、强调色、字号、圆角和密度
 cargo run --release -p guirs --example windows  # 多个窗口共用一个应用
+cargo run --release -p guirs --example overlay  # 可穿透点击的置顶秒表悬浮窗
+cargo run --release -p guirs --example i18n --features i18n  # 来自 Fluent 文件的文案，可实时切换
+cargo run --release -p guirs --example multi_agent  # 每个代理一个窗口，经通道唤醒
+cargo run --release -p guirs --example profile  # 按内容统计帧耗时，离屏绘制、无窗口
 ```
+
+## 工作区
+
+本仓库同时构建以下 crate：
+
+- [`guirs`](guirs) —— UI 框架本体
+- [`guirs-render`](guirs-render) —— CPU 渲染器（无 GPU、无着色器编译）
+- [`guirs-icons`](guirs-icons) —— 内置图标集，提供几何数据或 SVG
+- [`guirs-desktop`](guirs-desktop) —— 桌面集成：单实例、托盘图标、全局快捷键
+- [`guirs-notify`](guirs-notify) —— 系统通知，含点击反馈
+- [`guirs-test`](guirs-test) —— 无窗口驱动应用、按角色查找组件、比对快照
+- [`guirs-bench`](guirs-bench) —— 帧耗时与内存基准测试，对照性能预算
 
 ## 平台
 
@@ -151,7 +167,7 @@ GUIRS 的诞生离不开以下项目：
 ## 友链
 
 - [Winc](https://winc.si)
-- [DEEIX AI](https://deeix.com)
+- [DEEIX AI](https://deeix.com)，GUIRS 的起源之地
 - [LINUX DO](https://linux.do)
 
 ## 许可

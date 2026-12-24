@@ -12,7 +12,7 @@
     <a href="README.zh-CN.md">简体中文</a>
   </p>
   <p>
-    <a href="https://github.com/DEEIX-AI/guirs/actions/workflows/ci.yml"><img src="https://github.com/DEEIX-AI/guirs/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+    <a href="https://github.com/rust-nation/guirs/actions/workflows/ci.yml"><img src="https://github.com/rust-nation/guirs/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License"></a>
     <a href="Cargo.toml"><img src="https://img.shields.io/badge/rust-1.89%2B-orange.svg" alt="Rust 1.89+"></a>
   </p>
@@ -120,7 +120,23 @@ cargo run --release -p guirs --example canvas   # canvas animation
 cargo run --release -p guirs --example icons    # every built-in icon, searchable
 cargo run --release -p guirs --example theme    # appearance, accent, font size, radius, density
 cargo run --release -p guirs --example windows  # several windows sharing one application
+cargo run --release -p guirs --example overlay  # a click-through always-on-top stopwatch overlay
+cargo run --release -p guirs --example i18n --features i18n  # text from Fluent files, switchable live
+cargo run --release -p guirs --example multi_agent  # one window per agent, woken from a channel
+cargo run --release -p guirs --example profile  # frame cost by content, offscreen, no window
 ```
+
+## Workspace
+
+The repository builds several crates together:
+
+- [`guirs`](guirs) — the UI framework itself
+- [`guirs-render`](guirs-render) — the CPU renderer (no GPU, no shader compiler)
+- [`guirs-icons`](guirs-icons) — the built-in icon set as geometry or SVG
+- [`guirs-desktop`](guirs-desktop) — desktop integration: single instance, tray icon, global shortcuts
+- [`guirs-notify`](guirs-notify) — OS notifications, with click feedback
+- [`guirs-test`](guirs-test) — drive an app without a window, find widgets by role, compare snapshots
+- [`guirs-bench`](guirs-bench) — frame-time and memory benchmarks against the budgets
 
 ## Platforms
 
@@ -151,7 +167,7 @@ GUIRS would not have been possible without these projects:
 ## Friends
 
 - [Winc](https://winc.si)
-- [DEEIX AI](https://deeix.com)
+- [DEEIX AI](https://deeix.com), where GUIRS originated
 - [LINUX DO](https://linux.do)
 
 ## License
