@@ -1,11 +1,14 @@
 //! Clipboard text and images on Linux and other Unix desktops via the X11 `CLIPBOARD` selection
-//! (through `XWayland` on Wayland). File dialogs are in [`file_dialog`], and the desktop's settings
-//! come from the [`portal`] and, on X11, from [`xsettings`]; both portals talk over [`dbus`].
+//! (through `XWayland` on Wayland), and, when the compositor offers it, natively over
+//! `zwlr_data_control_unstable_v1` in [`data_control`]. File dialogs are in [`file_dialog`], and
+//! the desktop's settings come from the [`portal`] and, on X11, from [`xsettings`]; both portals
+//! talk over [`dbus`].
 //!
 //! A background thread owns the connection, serving our text and receiving others' text and PNG
 //! images, large ones in parts. Our text is sent whole, so text over the X11 request limit is not
 //! served.
 
+mod data_control;
 mod dbus;
 mod file_dialog;
 pub(crate) mod portal;
@@ -484,6 +487,10 @@ fn request(x: &X11, target: Atom) -> Option<Vec<u8>> {
 }
 
 pub(crate) fn text() -> Option<String> {
+    // The compositor's own clipboard, when it speaks `zwlr_data_control_unstable_v1`.
+    if let Some(text) = data_control::text() {
+        return Some(text);
+    }
     let x = (*X.get_or_init(connect))?;
     match x.owned.lock().unwrap_or_else(PoisonError::into_inner).clone() {
         Some(Owned::Text(text)) => return Some(String::from_utf8_lossy(&text).into_owned()),
@@ -505,6 +512,11 @@ pub(crate) fn image() -> Option<Vec<u8>> {
 }
 
 pub(crate) fn set_text(text: &str) {
+    // The compositor's own clipboard, when it speaks `zwlr_data_control_unstable_v1`; its
+    // selections reach X11 programs through `XWayland`.
+    if data_control::set_text(text) {
+        return;
+    }
     own(Owned::Text(Arc::from(text.as_bytes())));
 }
 
