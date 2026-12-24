@@ -78,8 +78,12 @@ fn language_tags_choose_a_built_in_locale() {
         ("zh_HK.UTF-8", Some(Locale::zh_tw())),
         ("ja-JP", Some(Locale::ja())),
         ("KO-kr", Some(Locale::ko())),
-        ("fr-FR", None),
+        ("fr-FR", Some(Locale::fr())),
+        ("de-DE", Some(Locale::de())),
+        ("ar-EG", Some(Locale::ar())),
+        ("he", Some(Locale::he())),
         ("", None),
+        ("xx-YY", None),
     ];
     for (tag, locale) in cases {
         assert_eq!(Locale::for_language(tag), locale, "{tag}");

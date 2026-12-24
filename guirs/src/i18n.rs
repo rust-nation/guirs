@@ -104,11 +104,17 @@ impl Translations {
     }
 
     fenced! {
-        "Returns the problems in the translations, one line each, or nothing: files that do\nnot parse, messages and attributes that a language lacks or that the source language\nlacks, and messages whose variables differ from the source language's."; "use guirs::i18n::Translations;\n\nlet problems = Translations::new()\n    .add(\"en-US\", \"save = Save\\nopen = Open\")\n    .add(\"zh-CN\", \"save = 保存\")\n    .check();\nassert_eq!(problems, [\"zh-CN: open is missing\"]);";
+        "Returns the problems in the translations, one line each, or nothing: language tags\nthat are not valid BCP-47, files that do not parse, messages and attributes that a\nlanguage lacks or that the source language lacks, and messages whose variables differ\nfrom the source language's."; "use guirs::i18n::Translations;\n\nlet problems = Translations::new()\n    .add(\"en-US\", \"save = Save\\nopen = Open\")\n    .add(\"zh-CN\", \"save = 保存\")\n    .check();\nassert_eq!(problems, [\"zh-CN: open is missing\"]);";
         pub fn check(&self) -> Vec<String> {
             let mut problems = Vec::new();
             let mut messages = Vec::new();
             for source in &self.sources {
+                if source.tag.parse::<LanguageIdentifier>().is_err() {
+                    problems.push(format!(
+                        "{}: not a valid BCP-47 language tag",
+                        source.tag
+                    ));
+                }
                 let mut found = Messages::default();
                 for file in &source.files {
                     let resource = match FluentResource::try_new(file.to_string()) {
@@ -424,5 +430,36 @@ impl fmt::Display for Message<'_> {
 impl fmt::Debug for Message<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Message").field("id", &self.id).finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Translations;
+
+    #[test]
+    fn check_accepts_well_formed_tags_regardless_of_case() {
+        let problems = Translations::new()
+            .add("en-US", "save = Save")
+            .add("ZH-hans-cn", "save = 保存")
+            .add("pt", "save = Guardar")
+            .check();
+        assert_eq!(problems, Vec::<String>::new());
+    }
+
+    #[test]
+    fn check_rejects_malformed_tags_with_a_clear_message() {
+        for tag in ["", "not a tag", "e", "en-", "-en"] {
+            let problems = Translations::new()
+                .add("en-US", "save = Save")
+                .add(tag, "save = Enregistrer")
+                .check();
+            assert!(
+                problems
+                    .iter()
+                    .any(|p| p.contains("not a valid BCP-47 language tag")),
+                "{tag}: {problems:#?}"
+            );
+        }
     }
 }
