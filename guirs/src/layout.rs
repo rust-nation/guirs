@@ -81,6 +81,25 @@ pub(crate) enum PairLayout {
     Row,
 }
 
+/// The sizing rule of one explicit grid track.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum TrackSizing {
+    /// A weighted share of the space left after the other tracks, at least as large as the
+    /// content in the track.
+    Fr(f32),
+    /// A fixed number of logical pixels.
+    Px(f32),
+    /// As large as the largest child in the track.
+    Auto,
+}
+
+/// The explicit column and row tracks of a grid container.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub(crate) struct GridTracks {
+    columns: Vec<TrackSizing>,
+    rows: Vec<TrackSizing>,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct Node {
     pub(crate) style: Style,
@@ -120,6 +139,16 @@ pub(crate) struct Node {
     line: u32,
     /// Content top to first baseline; negative without text.
     baseline: f32,
+    /// Explicit grid tracks, when the node lays its children out as an explicit grid.
+    tracks: Option<GridTracks>,
+    /// Resolved widths of the grid's column tracks, set while widths are laid out.
+    col_widths: Vec<f32>,
+    /// Resolved heights of the grid's row tracks, set while heights are laid out.
+    row_heights: Vec<f32>,
+    /// The first column the node occupies in an explicit grid.
+    column: u32,
+    /// Rows of an explicit grid spanned, 1 by default.
+    pub(crate) row_span: u32,
 }
 
 impl Node {
@@ -229,6 +258,11 @@ impl Tree {
             breaks: false,
             line: 0,
             baseline: -1.0,
+            tracks: None,
+            col_widths: Vec::new(),
+            row_heights: Vec::new(),
+            column: 0,
+            row_span: 1,
         });
         if parent != NONE {
             let p = &mut self.nodes[parent as usize];
@@ -242,6 +276,17 @@ impl Tree {
         }
         self.open.push(index);
         index
+    }
+
+    /// Lays node `i` out as an explicit grid: `columns` and `rows` are sized by
+    /// [`TrackSizing::Fr`], [`TrackSizing::Px`] or [`TrackSizing::Auto`]. Children fill the
+    /// cells row by row; [`col_span`](Style::col_span) and [`row_span`](Node::row_span) widen
+    /// and heighten a child across cells.
+    pub(crate) fn grid_tracks(&mut self, i: u32, columns: &[TrackSizing], rows: &[TrackSizing]) {
+        self.nodes[i as usize].tracks = Some(GridTracks {
+            columns: columns.to_vec(),
+            rows: rows.to_vec(),
+        });
     }
 
     pub(crate) fn open_float(&mut self, style: Style, place: Place) -> u32 {
@@ -548,6 +593,15 @@ impl Tree {
             if wraps {
                 match axis {
                     Axis::X => self.break_lines(i, inner),
+                    Axis::Y
+                        if self
+                            .nodes[i]
+                            .tracks
+                            .as_ref()
+                            .is_some_and(|t| !t.columns.is_empty()) =>
+                    {
+                        self.grid_rows(i, inner)
+                    }
                     Axis::Y => self.stretch_lines(i),
                 }
                 continue;
@@ -720,11 +774,15 @@ impl Tree {
 
     /// Breaks node `i`'s children into lines and sizes widths within `inner`.
     ///
-    /// Grid columns are equal, fixed in number or as many as fit. Otherwise children keep width
-    /// and growing ones share each line's free space.
+    /// Grid columns are explicit tracks, equal, fixed in number or as many as fit. Otherwise
+    /// children keep width and growing ones share each line's free space.
     fn break_lines(&mut self, i: usize, inner: f32) {
         let style = self.nodes[i].style;
         let gap = style.gaps().0;
+        if self.nodes[i].tracks.as_ref().is_some_and(|t| !t.columns.is_empty()) {
+            self.grid_columns(i, inner);
+            return;
+        }
         if style.column_min > 0.0 || style.columns > 0 {
             let columns = match style.columns {
                 0 => (((inner + gap) / (style.column_min + gap)).floor() as u32).max(1),
@@ -788,6 +846,115 @@ impl Tree {
         }
     }
 
+    /// Sizes the explicit column tracks of a grid from `inner`, assigns each child its line
+    /// and column, and gives each child the width of its cells.
+    ///
+    /// Children fill the cells row by row, skipping cells taken by a child that spans rows.
+    /// Fixed tracks keep their size, auto tracks fit their content, and fractions share what
+    /// is left, each at least as large as its content. When the grid fits its content, a
+    /// fraction behaves as an auto track, as there is no space to share.
+    fn grid_columns(&mut self, i: usize, inner: f32) {
+        let tracks = self.nodes[i].tracks.clone().unwrap();
+        let count = tracks.columns.len() as u32;
+        let gap = self.nodes[i].style.gaps().0;
+        let (mut line, mut column) = (0u32, 0u32);
+        let mut taken: Vec<Vec<bool>> = Vec::new();
+        let mut child = self.nodes[i].first;
+        while child != NONE {
+            let c = &self.nodes[child as usize];
+            let next = c.next;
+            if !c.detached() {
+                let span = c.style.col_span.clamp(1, count);
+                let rows = c.row_span.max(1);
+                while taken.len() < (line + rows) as usize {
+                    taken.push(vec![false; count as usize]);
+                }
+                while !(column + span <= count
+                    && (line..line + rows)
+                        .all(|l| (column..column + span).all(|k| !taken[l as usize][k as usize])))
+                {
+                    column += 1;
+                    if column + span > count {
+                        (column, line) = (0, line + 1);
+                        while taken.len() < (line + rows) as usize {
+                            taken.push(vec![false; count as usize]);
+                        }
+                    }
+                }
+                for l in line..line + rows {
+                    for k in column..column + span {
+                        taken[l as usize][k as usize] = true;
+                    }
+                }
+                let c = &mut self.nodes[child as usize];
+                (c.line, c.column) = (line, column);
+                column += span;
+                if column >= count {
+                    (column, line) = (0, line + 1);
+                }
+            }
+            child = next;
+        }
+        let mut widths = vec![0.0f32; count as usize];
+        let mut child = self.nodes[i].first;
+        while child != NONE {
+            let c = &self.nodes[child as usize];
+            if !c.detached() {
+                let span = c.style.col_span.clamp(1, count) as usize;
+                let each = (outer(c, Axis::X) - gap * (span as f32 - 1.0)) / span as f32;
+                for k in 0..span {
+                    let track = &mut widths[c.column as usize + k];
+                    *track = track.max(each);
+                }
+            }
+            child = c.next;
+        }
+        let mut fixed = 0.0f32;
+        let mut weight = 0.0f32;
+        for track in &tracks.columns {
+            match track {
+                TrackSizing::Px(v) => fixed += v,
+                TrackSizing::Fr(w) if *w > 0.0 => weight += w,
+                _ => {}
+            }
+        }
+        let auto: f32 = widths
+            .iter()
+            .enumerate()
+            .filter(|(k, _)| matches!(tracks.columns.get(*k), Some(TrackSizing::Auto) | None))
+            .map(|(_, w)| *w)
+            .sum();
+        let remaining = inner - gap * (count as f32 - 1.0) - fixed - auto;
+        let fill = !matches!(self.nodes[i].style.width, Sizing::Fit);
+        if fill && weight > 0.0 && remaining > 0.0 {
+            for (k, track) in tracks.columns.iter().enumerate() {
+                if let TrackSizing::Fr(w) = track
+                    && *w > 0.0
+                {
+                    widths[k] = widths[k].max(remaining * w / weight);
+                }
+            }
+        }
+        for (k, track) in tracks.columns.iter().enumerate() {
+            if let TrackSizing::Px(v) = track {
+                widths[k] = *v;
+            }
+        }
+        let mut child = self.nodes[i].first;
+        while child != NONE {
+            let c = &mut self.nodes[child as usize];
+            if !c.detached() {
+                let span = c.style.col_span.clamp(1, count) as usize;
+                let spanned = widths[c.column as usize..c.column as usize + span].iter().sum::<f32>()
+                    + gap * (span as f32 - 1.0);
+                let (before, after) = margins(&c.style, Axis::X);
+                c.rect.w = clamp(&c.style, Axis::X, spanned - before - after);
+            }
+            child = c.next;
+        }
+        self.nodes[i].col_widths = widths;
+    }
+
     /// Shares `free` among growing children in `start..end`, redistributing space freed by caps.
     fn share_line(&mut self, start: u32, end: u32, mut free: f32, mut weight: f32) {
         if weight <= 0.0 || free <= 0.0 {
@@ -849,6 +1016,93 @@ impl Tree {
             }
             start = end;
         }
+    }
+
+    /// Sizes the explicit row tracks of a grid from `inner` and gives each child the height of
+    /// the rows it spans when it grows or stretches.
+    ///
+    /// A child counts towards the height of the row it starts in, even when it spans several.
+    /// Fixed tracks keep their size, auto tracks fit their content, and fractions share what
+    /// is left, each at least as large as its content. When the grid fits its content, a
+    /// fraction behaves as an auto track, as there is no space to share.
+    fn grid_rows(&mut self, i: usize, inner: f32) {
+        let style = self.nodes[i].style;
+        let gap = style.gaps().1;
+        let tracks = self.nodes[i].tracks.clone().unwrap();
+        let mut count = 0u32;
+        let mut child = self.nodes[i].first;
+        while child != NONE {
+            let c = &self.nodes[child as usize];
+            if !c.detached() {
+                count = count.max(c.line + 1);
+            }
+            child = c.next;
+        }
+        let mut heights = vec![0.0f32; count as usize];
+        let mut child = self.nodes[i].first;
+        while child != NONE {
+            let c = &self.nodes[child as usize];
+            if !c.detached() {
+                let row = &mut heights[c.line as usize];
+                *row = row.max(outer(c, Axis::Y));
+            }
+            child = c.next;
+        }
+        let mut fixed = 0.0f32;
+        let mut weight = 0.0f32;
+        for track in &tracks.rows {
+            match track {
+                TrackSizing::Px(v) => fixed += v,
+                TrackSizing::Fr(w) if *w > 0.0 => weight += w,
+                _ => {}
+            }
+        }
+        let auto: f32 = heights
+            .iter()
+            .enumerate()
+            .filter(|(r, _)| match tracks.rows.get(*r) {
+                Some(TrackSizing::Px(_)) => false,
+                Some(TrackSizing::Fr(w)) => *w <= 0.0,
+                _ => true,
+            })
+            .map(|(_, h)| *h)
+            .sum();
+        let remaining = inner - gap * (count as f32 - 1.0) - fixed - auto;
+        let fill = !matches!(style.height, Sizing::Fit);
+        if fill && weight > 0.0 && remaining > 0.0 {
+            for (r, track) in tracks.rows.iter().enumerate() {
+                if let TrackSizing::Fr(w) = track
+                    && *w > 0.0
+                {
+                    heights[r] = heights[r].max(remaining * w / weight);
+                }
+            }
+        }
+        for (r, track) in tracks.rows.iter().enumerate() {
+            if let TrackSizing::Px(v) = track {
+                heights[r] = *v;
+            }
+        }
+        let mut child = self.nodes[i].first;
+        while child != NONE {
+            let c = &mut self.nodes[child as usize];
+            if !c.detached() {
+                let last = (c.line as usize + c.row_span.max(1) as usize).min(heights.len());
+                let box_height = heights[c.line as usize..last].iter().sum::<f32>()
+                    + gap * (last - c.line as usize - 1) as f32;
+                let stretched = match c.style.height {
+                    Sizing::Grow(_) => true,
+                    Sizing::Fit => c.style.align_self.unwrap_or(style.cross) == Align::Stretch,
+                    _ => false,
+                };
+                if stretched {
+                    let (top, bottom) = margins(&c.style, Axis::Y);
+                    c.rect.h = clamp(&c.style, Axis::Y, box_height - top - bottom);
+                }
+            }
+            child = c.next;
+        }
+        self.nodes[i].row_heights = heights;
     }
 
     /// Measures the line starting at `start`.
@@ -937,6 +1191,62 @@ impl Tree {
         self.nodes[i].extent = (widest, (y - gap_y - top).max(0.0));
     }
 
+    /// Places the children of an explicit grid at their tracks, each at the start of the cells
+    /// it spans and aligned across them.
+    fn place_grid(&mut self, i: usize, scale: f32) {
+        let style = self.nodes[i].style;
+        let (rect, shift) = self.unscrolled(i);
+        let ((bx, by), scrolled) = self.scrolled(i, shift);
+        let (bx, by) = (bx as f32 / scale, by as f32 / scale);
+        let (gap_x, gap_y) = style.gaps();
+        let widths = self.nodes[i].col_widths.clone();
+        let heights = self.nodes[i].row_heights.clone();
+        let x0 = rect.x + style.padding.left - bx;
+        let top = rect.y + style.padding.top - by;
+        let at_x = |column: u32| {
+            x0 + widths[..(column as usize).min(widths.len())].iter().sum::<f32>()
+                + gap_x * column as f32
+        };
+        let at_y = |line: u32| {
+            top + heights[..(line as usize).min(heights.len())].iter().sum::<f32>()
+                + gap_y * line as f32
+        };
+        let window = self.nodes[0].rect;
+        let mut child = self.nodes[i].first;
+        while child != NONE {
+            let c = &self.nodes[child as usize];
+            let next = c.next;
+            let (at, moved) = if let Some(place) = c.float {
+                (float_origin(place, c.rect, c.style.offset, window), (0, 0))
+            } else if let Some(pin) = c.pin {
+                (pin.origin(rect, c.rect), shift)
+            } else if c.style.absolute {
+                let (x, y) = absolute_origin(c, rect);
+                ((x - bx, y - by), scrolled)
+            } else {
+                let start = (c.line as usize).min(heights.len());
+                let last = (start + c.row_span.max(1) as usize).min(heights.len());
+                let box_height = heights[start..last].iter().sum::<f32>()
+                    + gap_y * (last - start - 1) as f32;
+                let align = c.style.align_self.unwrap_or(style.cross);
+                let (above, _) = margins(&c.style, Axis::Y);
+                let (before, _) = margins(&c.style, Axis::X);
+                let (dx, dy) = c.style.offset;
+                let down = offset(align, (box_height - outer(c, Axis::Y)).max(0.0), 1) + above;
+                (
+                    (at_x(c.column) + before + dx, at_y(c.line) + down + dy),
+                    scrolled,
+                )
+            };
+            self.put(child, at, moved, scale);
+            child = next;
+        }
+        self.nodes[i].extent = (
+            widths.iter().sum::<f32>() + gap_x * widths.len().saturating_sub(1) as f32,
+            heights.iter().sum::<f32>() + gap_y * heights.len().saturating_sub(1) as f32,
+        );
+    }
+
     /// How the children of node `i` are scrolled: where they would draw scrolled by whole blocks,
     /// in physical pixels, and the rest as their shift. Their coordinates stay as small and
     /// precise as unscrolled ones, and only crossing a block changes where they draw.
@@ -959,7 +1269,11 @@ impl Tree {
                 continue;
             }
             if node.wraps() {
-                self.place_lines(i, scale);
+                if self.nodes[i].tracks.as_ref().is_some_and(|t| !t.columns.is_empty()) {
+                    self.place_grid(i, scale);
+                } else {
+                    self.place_lines(i, scale);
+                }
                 continue;
             }
             let style = node.style;
@@ -1296,6 +1610,49 @@ fn insets(style: &Style, axis: Axis) -> (Option<f32>, Option<f32>) {
     match axis {
         Axis::X => (i.left, i.right),
         Axis::Y => (i.top, i.bottom),
+    }
+}
+
+#[cfg(test)]
+mod grid_tracks_tests {
+    use super::*;
+
+    fn rect(tree: &Tree, i: u32) -> (f32, f32, f32, f32) {
+        let r = tree.nodes[i as usize].rect;
+        (r.x, r.y, r.w, r.h)
+    }
+
+    #[test]
+    fn explicit_fr_and_px_tracks_size_the_columns() {
+        let mut t = Tree::default();
+        let grid = t.open(Style::grid_cols(1).w(200.0).gap(10.0));
+        t.grid_tracks(grid, &[TrackSizing::Fr(1.0), TrackSizing::Px(50.0)], &[]);
+        let a = t.leaf(Style::default(), (10.0, 20.0));
+        let b = t.leaf(Style::default(), (10.0, 20.0));
+        t.close();
+        t.layout();
+        assert_eq!(rect(&t, a), (0.0, 0.0, 140.0, 20.0), "fr takes what is left");
+        assert_eq!(rect(&t, b), (150.0, 0.0, 50.0, 20.0), "px keeps its size");
+    }
+
+    #[test]
+    fn a_row_span_child_spans_rows_without_overlapping_siblings() {
+        let mut t = Tree::default();
+        let grid = t.open(Style::grid_cols(1).w(200.0).items_start());
+        t.grid_tracks(grid, &[TrackSizing::Fr(1.0), TrackSizing::Fr(1.0)], &[]);
+        let side = t.leaf(Style::default().h_fill(), (10.0, 30.0));
+        t.nodes[side as usize].row_span = 2;
+        let top = t.leaf(Style::default(), (10.0, 10.0));
+        let bottom = t.leaf(Style::default(), (10.0, 10.0));
+        t.close();
+        t.layout();
+        assert_eq!(rect(&t, side), (0.0, 0.0, 100.0, 40.0), "fills both rows");
+        assert_eq!(rect(&t, top), (100.0, 0.0, 100.0, 10.0));
+        assert_eq!(
+            rect(&t, bottom),
+            (100.0, 30.0, 100.0, 10.0),
+            "the next row skips the spanned column"
+        );
     }
 }
 

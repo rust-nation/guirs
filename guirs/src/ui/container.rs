@@ -6,7 +6,7 @@ use super::scroll::{ScrollSetup, Scrollbar};
 use super::text::InheritedFont;
 use super::{Kind, OverlayPlace, Response, Ui};
 use crate::element::Content;
-use crate::layout::Place;
+use crate::layout::{Place, TrackSizing};
 use crate::style::{Align, BoxShadow, Edges, Gradient, Length, Look, Sizing, Style};
 use crate::theme::Theme;
 
@@ -39,6 +39,10 @@ documented! {
         setup: ScrollSetup,
         drag_window: bool,
         placed: bool,
+        /// Explicit grid tracks, when the container is an explicit grid.
+        tracks: Option<(Vec<TrackSizing>, Vec<TrackSizing>)>,
+        /// Rows of an explicit grid spanned by the container, 1 by default.
+        row_span: u32,
     }
 }
 
@@ -101,6 +105,8 @@ impl<'u, 'a> Container<'u, 'a> {
             setup: ScrollSetup::default(),
             drag_window: false,
             placed: false,
+            tracks: None,
+            row_span: 1,
         }
     }
 
@@ -544,6 +550,44 @@ impl<'u, 'a> Container<'u, 'a> {
         }
     }
 
+    /// Gives the container explicit grid tracks: each column and row is `TrackSizing::Fr`,
+    /// a weighted share of the space left after the other tracks, `TrackSizing::Px`, fixed
+    /// pixels, or `TrackSizing::Auto`, as large as its content. Children fill the cells row
+    /// by row; [`col_span`](Container::col_span) and [`row_span`](Container::row_span) span a
+    /// child across cells. [`Ui::grid_cols`](Ui::grid_cols) instead makes the columns equal.
+    ///
+    /// # Examples
+    ///
+    /// ```ignore
+    /// // TrackSizing is not exported from the crate root yet.
+    /// ui.grid_tracks(&[TrackSizing::Fr(1.0), TrackSizing::Px(80.0)], &[TrackSizing::Auto])
+    ///     .gap(8)
+    ///     .children(|ui| {
+    ///         ui.text("One");
+    ///         ui.text("Two");
+    ///     });
+    /// ```
+    pub fn grid_tracks(mut self, columns: &[TrackSizing], rows: &[TrackSizing]) -> Self {
+        self.tracks = Some((columns.to_vec(), rows.to_vec()));
+        self
+    }
+
+    mut_method! {
+        (mut self); doc "Spans `rows` rows of an [explicit grid](Ui::grid_tracks), as
+[`col_span`](Container::col_span) spans columns. Other containers ignore it."; ex "ui.grid_cols(3).children(|ui| {
+    ui.card().row_span(2).children(|ui| {
+        ui.text(\"Two rows tall\");
+    });
+    ui.card().children(|ui| {
+        ui.text(\"One\");
+    });
+});";
+        row_span(rows: u32) {
+            self.row_span = rows.max(1);
+            self
+        }
+    }
+
     documented! {
         "Applies `f` to the value when there is one."; "# let width: Option<f32> = Some(200.0);"; "ui.column().when_some(width, |c, w| c.w(w)).children(|ui| {\n    ui.text(\"Sized when a width is given\");\n});";
         pub fn when_some<T>(self, value: Option<T>, f: impl FnOnce(Self, T) -> Self) -> Self {
@@ -617,6 +661,12 @@ impl<'u, 'a> Container<'u, 'a> {
                 let disabled = ui.disabled;
                 let mut response = ui.respond(id);
                 let node = ui.open(self.style, Content::Box);
+                if self.row_span > 1 {
+                    ui.ctx.tree.nodes[node as usize].row_span = self.row_span;
+                }
+                if let Some((columns, rows)) = &self.tracks {
+                    ui.ctx.tree.grid_tracks(node, columns, rows);
+                }
                 let (widgets, focusables) = (ui.ctx.widgets.len(), ui.ctx.focusables.len());
                 let interactive = respond || states || self.drag_window;
                 if interactive && !disabled {
@@ -735,6 +785,19 @@ impl<'a> Ui<'a> {
         pub fn grid(&mut self, column_min: impl Length) -> Container<'_, 'a> {
             Container::new(self, Style::grid(column_min), Mode::Plain)
         }
+    }
+
+    /// A grid with explicit column and row tracks: each is `TrackSizing::Fr`, a weighted
+    /// share of the space left after the other tracks, `TrackSizing::Px`, fixed pixels, or
+    /// `TrackSizing::Auto`, as large as its content. Children fill the cells row by row;
+    /// `.col_span(n)` and `.row_span(n)` span a child across cells. [`Ui::grid_cols`] instead
+    /// makes the columns equal.
+    pub fn grid_tracks(
+        &mut self,
+        columns: &[TrackSizing],
+        rows: &[TrackSizing],
+    ) -> Container<'_, 'a> {
+        Container::new(self, Style::grid_cols(1), Mode::Plain).grid_tracks(columns, rows)
     }
 
     /// A container with a reusable `style`.
