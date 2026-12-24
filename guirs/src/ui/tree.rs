@@ -149,8 +149,8 @@ impl<'u, 'a, T: Ord + Clone + Hash> Tree<'u, 'a, T> {
 
 impl<'a, T: PartialEq + Hash> Tree<'_, 'a, T> {
     documented! {
-        "Places the tree; `f` declares its top-level items."; "# let mut selected = None;"; "ui.scroll().h(200).children(|ui| {\n    ui.tree(&mut selected).children(|tree| {\n        for i in 0..20 {\n            tree.item(i, format_args!(\"Item {i}\")).show();\n        }\n    });\n});";
-        pub fn children(self, f: impl FnOnce(&mut TreeUi<'_, 'a, T>)) {
+        "Places the tree; `f` declares its top-level items. Returns the tree's [`Response`]:\n[`secondary_clicked`](Response::secondary_clicked) reports a secondary press on the tree or\none of its items, even on the space between and past them. Pass the result to\n[`Ui::context_menu`] for a context menu on the tree."; "# let mut selected = None;"; "ui.scroll().h(200).children(|ui| {\n    ui.tree(&mut selected).children(|tree| {\n        for i in 0..20 {\n            tree.item(i, format_args!(\"Item {i}\")).show();\n        }\n    });\n});";
+        pub fn children(self, f: impl FnOnce(&mut TreeUi<'_, 'a, T>)) -> Response {
             let Tree {
                 ui,
                 selected,
@@ -171,6 +171,11 @@ impl<'a, T: PartialEq + Hash> Tree<'_, 'a, T> {
             let node = ui.open(Style::column().w_fill(), Content::Box);
             ui.describe(id, node, accesskit::Role::Tree);
             let window = ui.cull_window(id);
+            let live = !ui.disabled;
+            if live {
+                ui.ctx.widgets.push((id, node));
+            }
+            let widgets = ui.ctx.widgets.len();
             ui.nested(id, |ui| {
                 let mut tree = TreeUi {
                     ui,
@@ -201,6 +206,12 @@ impl<'a, T: PartialEq + Hash> Tree<'_, 'a, T> {
             });
             ui.ctx.tree.close();
             ui.ctx.culled.push((id, node, window.0, window.1));
+            let mut response = ui.respond(id);
+            response.hovered = live && ui.within(id, widgets, ui.ctx.hovered());
+            response.pressed = live && ui.within(id, widgets, ui.ctx.active.or(ui.ctx.touched));
+            response.secondary_clicked = live && ui.within(id, widgets, ui.ctx.secondary);
+            response.middle_clicked = live && ui.within(id, widgets, ui.ctx.middle_clicked);
+            response
         }
     }
 }
@@ -798,5 +809,50 @@ mod tests {
         assert_eq!(items.len(), 2);
         assert!(!items[0].disabled);
         assert!(items[1].disabled);
+    }
+
+    #[test]
+    fn a_secondary_click_on_the_tree_opens_its_context_menu() {
+        struct Harness;
+        impl App for Harness {
+            fn ui(&mut self, ui: &mut Ui<'_>) {
+                let mut selected = None;
+                let tree = ui.tree(&mut selected).children(|tree| {
+                    tree.item(1, "main.rs").show();
+                });
+                ui.context_menu(&tree).children(|ui| {
+                    ui.menu_item("Delete all");
+                });
+            }
+        }
+        let mut target = Offscreen::new(400.0, 200.0, 1.0).unwrap();
+        let mut ctx = Context::new(Theme::light());
+        let mut app = Harness;
+        ctx.frame(&mut target, &mut app);
+        ctx.frame(&mut target, &mut app);
+        fn menus(ctx: &Context) -> usize {
+            ctx.accessibility()
+                .nodes
+                .iter()
+                .filter(|(_, n)| n.role() == accesskit::Role::MenuItem)
+                .count()
+        }
+        assert_eq!(menus(&ctx), 0, "no menu before the secondary click");
+        let item = ctx
+            .accessibility()
+            .nodes
+            .iter()
+            .find(|(_, n)| {
+                n.role() == accesskit::Role::TreeItem && n.label() == Some("main.rs")
+            })
+            .unwrap()
+            .1
+            .bounds()
+            .unwrap();
+        ctx.input.pointer = Some((((item.x0 + item.x1) / 2.0) as f32, ((item.y0 + item.y1) / 2.0) as f32));
+        ctx.input.secondary = true;
+        ctx.frame(&mut target, &mut app);
+        ctx.frame(&mut target, &mut app);
+        assert_eq!(menus(&ctx), 1, "the tree's context menu opens on a secondary click");
     }
 }
