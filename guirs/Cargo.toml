@@ -36,8 +36,6 @@ unic-langid = { workspace = true, optional = true }
 
 [features]
 default = []
-# No longer needed: PNG decoding is always built in. Kept so that builds enabling it still work.
-png = []
 # JPEG decoding (`Bitmap::from_jpeg`).
 jpeg = ["dep:zune-jpeg"]
 # WebP decoding (`Bitmap::from_webp`).
