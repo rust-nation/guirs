@@ -1,31 +1,34 @@
-//! Windows file dialogs: `GetOpenFileNameW`, `GetSaveFileNameW` and `SHBrowseForFolderW`, run on a
-//! separate thread.
+//! Windows file dialogs: `IFileOpenDialog` and `IFileSaveDialog`, run on a separate thread.
 //!
 //! A dialog owner on another thread would attach the two input queues and make the UI event loop
 //! spin. So the owner is a hidden window over the main one, created on the dialog thread
-//! ([`DialogOwner`]), with the main window disabled meanwhile.
+//! ([`DialogOwner`]), with the main window disabled meanwhile. The shell dialogs have no path or
+//! selection length limits, unlike the common dialogs they replace.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
+use windows::Win32::Foundation::HWND as ComWindow;
+use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, IBindCtx};
+use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+use windows::Win32::UI::Shell::{
+    FILEOPENDIALOGOPTIONS, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM,
+    FOS_NOCHANGEDIR, FOS_OVERWRITEPROMPT, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog,
+    FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog, IShellItem,
+    SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
+};
+use windows::core::HRESULT;
+use windows::core::{Interface, PCWSTR};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows_sys::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree, CoUninitialize,
 };
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
-use windows_sys::Win32::UI::Controls::Dialogs::{
-    CommDlgExtendedError, GetOpenFileNameW, GetSaveFileNameW, OFN_ALLOWMULTISELECT, OFN_EXPLORER,
-    OFN_FILEMUSTEXIST, OFN_NOCHANGEDIR, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW,
-};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
-use windows_sys::Win32::UI::Shell::{
-    BFFM_INITIALIZED, BFFM_SETSELECTIONW, BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS, BROWSEINFOW,
-    SHBrowseForFolderW, SHGetPathFromIDListW,
-};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DestroyWindow, EnumThreadWindows, GetPropW, GetWindowRect, IsWindowVisible,
-    RemovePropW, SendMessageW, SetForegroundWindow, SetPropW, WS_EX_TOOLWINDOW, WS_POPUP,
+    RemovePropW, SetForegroundWindow, SetPropW, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
@@ -33,13 +36,11 @@ use winit::window::Window;
 use crate::file_dialog::{FileDialog, FileDialogKind};
 use crate::platform::Done;
 
-/// UTF-16 units for the selected paths; a multiple selection holds all names.
-const BUFFER: usize = 32 * 1024;
-/// In UTF-16 units.
-const MAX_PATH: usize = 260;
+/// `HRESULT_FROM_WIN32(ERROR_CANCELLED)`, which the dialog returns when it is closed.
+const CANCELLED: HRESULT = HRESULT(0x8007_04C7u32 as i32);
 
 /// NUL-terminated UTF-16.
-fn wide(text: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
+fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
     text.as_ref().encode_wide().chain([0]).collect()
 }
 
@@ -51,10 +52,7 @@ pub(crate) fn show(window: &Window, dialog: FileDialog, done: Done) {
     let spawned = std::thread::Builder::new().name("guirs-file-dialog".into()).spawn(move || {
         let owner = DialogOwner::new(owner);
         let hwnd = owner.as_ref().map_or(std::ptr::null_mut(), |o| o.owner);
-        let paths = match dialog.kind {
-            FileDialogKind::OpenFolder => folder(hwnd, &dialog),
-            _ => file(hwnd, &dialog),
-        };
+        let paths = pick(hwnd, &dialog);
         drop(owner);
         done(paths);
     });
@@ -162,129 +160,205 @@ unsafe extern "system" fn raise_visible(hwnd: HWND, _: LPARAM) -> i32 {
     0
 }
 
-/// `name\0*.a;*.b\0` pairs, ending with an extra NUL.
-fn filter(dialog: &FileDialog) -> Vec<u16> {
-    let mut text = String::new();
-    for f in &dialog.filters {
-        let name = f.name.replace('\0', "");
-        let patterns: Vec<String> =
-            f.extensions.iter().map(|e| format!("*.{}", e.replace('\0', ""))).collect();
-        let patterns = patterns.join(";");
-        text.push_str(&format!("{name} ({patterns})\0{patterns}\0"));
-    }
-    wide(text)
+/// The filters as display name and pattern pairs, as the dialogs show them.
+fn filters(dialog: &FileDialog) -> Vec<(String, String)> {
+    dialog
+        .filters
+        .iter()
+        .map(|f| {
+            let patterns: Vec<String> =
+                f.extensions.iter().map(|e| format!("*.{}", e.replace('\0', ""))).collect();
+            let patterns = patterns.join(";");
+            (
+                format!("{} ({})", f.name.replace('\0', ""), patterns),
+                patterns,
+            )
+        })
+        .collect()
 }
 
-fn file(owner: HWND, dialog: &FileDialog) -> Option<Vec<PathBuf>> {
-    let save = dialog.kind == FileDialogKind::SaveFile;
-    let many = dialog.kind == FileDialogKind::OpenFiles;
-    let mut buffer = vec![0u16; BUFFER];
-    if let Some(name) = &dialog.file_name {
-        let name: Vec<u16> = name.encode_utf16().take(BUFFER - 1).collect();
-        buffer[..name.len()].copy_from_slice(&name);
+/// The dialog options for the kind: the same requirements the common-dialog flags asked for.
+fn options(dialog: &FileDialog) -> FILEOPENDIALOGOPTIONS {
+    let mut options = FOS_NOCHANGEDIR | FOS_PATHMUSTEXIST;
+    match dialog.kind {
+        FileDialogKind::OpenFile => options |= FOS_FILEMUSTEXIST,
+        FileDialogKind::OpenFiles => options |= FOS_FILEMUSTEXIST | FOS_ALLOWMULTISELECT,
+        FileDialogKind::OpenFolder => options |= FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM,
+        FileDialogKind::SaveFile => options |= FOS_OVERWRITEPROMPT,
     }
-    let filter = filter(dialog);
-    let title = dialog.title.as_ref().map(wide);
-    let directory = dialog.directory.as_ref().map(wide);
-    let mut flags = OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST;
-    flags |= if save {
-        OFN_OVERWRITEPROMPT
-    } else {
-        OFN_FILEMUSTEXIST
-    };
-    if many {
-        flags |= OFN_ALLOWMULTISELECT;
-    }
-    // SAFETY: a zeroed struct is a valid initial value; strings and buffers are valid for the call,
-    let chosen = unsafe {
-        let mut options: OPENFILENAMEW = std::mem::zeroed();
-        options.lStructSize = size_of::<OPENFILENAMEW>() as u32;
-        options.hwndOwner = owner;
-        if !dialog.filters.is_empty() {
-            options.lpstrFilter = filter.as_ptr();
-            options.nFilterIndex = 1;
-        }
-        options.lpstrFile = buffer.as_mut_ptr();
-        options.nMaxFile = BUFFER as u32;
-        options.lpstrTitle = title.as_ref().map_or(std::ptr::null(), |t| t.as_ptr());
-        options.lpstrInitialDir = directory.as_ref().map_or(std::ptr::null(), |d| d.as_ptr());
-        options.Flags = flags;
-        if save {
-            GetSaveFileNameW(&mut options)
-        } else {
-            GetOpenFileNameW(&mut options)
-        }
-    };
-    match chosen {
-        0 if cancelled() => Some(Vec::new()),
-        0 => None,
-        _ => Some(selected(&buffer)),
-    }
+    options
 }
 
-/// Whether the dialog that just gave nothing was cancelled rather than failing.
-fn cancelled() -> bool {
-    // SAFETY: reads this thread's last error of the common dialogs.
-    unsafe { CommDlgExtendedError() == 0 }
-}
-
-/// Paths in the buffer: one full path, or a folder followed by file names, NUL-separated and ending
-/// with two NULs.
-fn selected(buffer: &[u16]) -> Vec<PathBuf> {
-    let parts: Vec<PathBuf> = buffer
-        .split(|&c| c == 0)
-        .take_while(|part| !part.is_empty())
-        .map(|part| PathBuf::from(OsString::from_wide(part)))
-        .collect();
-    match parts.split_first() {
-        Some((directory, names)) if !names.is_empty() => {
-            names.iter().map(|name| directory.join(name)).collect()
-        }
-        _ => parts,
-    }
-}
-
-/// Selects the folder in `lpdata` on open.
-unsafe extern "system" fn select_initial(
-    window: HWND,
-    message: u32,
-    _: LPARAM,
-    data: LPARAM,
-) -> i32 {
-    if message == BFFM_INITIALIZED && data != 0 {
-        // SAFETY: `data` is `folder`'s NUL-terminated UTF-16, valid while the dialog is open.
-        unsafe { SendMessageW(window, BFFM_SETSELECTIONW, 1, data) };
-    }
-    0
-}
-
-fn folder(owner: HWND, dialog: &FileDialog) -> Option<Vec<PathBuf>> {
-    let title = dialog.title.as_ref().map(wide);
-    let directory = dialog.directory.as_deref().map(Path::as_os_str).map(wide);
-    let mut path = vec![0u16; MAX_PATH];
-    // SAFETY: shell APIs after initializing COM on this thread; zeroed structs are valid, strings
+/// Shows the dialog on this thread and returns the chosen paths: empty for a cancel, `None` when
+/// the dialog could not be shown.
+fn pick(owner: HWND, dialog: &FileDialog) -> Option<Vec<PathBuf>> {
+    // SAFETY: shell APIs after initializing COM on this thread; `owner` is valid on it.
     unsafe {
         let com = CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32) >= 0;
-        let mut options: BROWSEINFOW = std::mem::zeroed();
-        options.hwndOwner = owner;
-        options.lpszTitle = title.as_ref().map_or(std::ptr::null(), |t| t.as_ptr());
-        options.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
-        if let Some(directory) = &directory {
-            options.lpfn = Some(select_initial);
-            options.lParam = directory.as_ptr() as LPARAM;
-        }
-        let list = SHBrowseForFolderW(&options);
-        let found = !list.is_null() && SHGetPathFromIDListW(list, path.as_mut_ptr()) != 0;
-        if !list.is_null() {
-            CoTaskMemFree(list.cast());
-        }
+        let picked = shown(ComWindow(owner), dialog);
         if com {
             CoUninitialize();
         }
-        let length = path.iter().position(|&c| c == 0).unwrap_or(path.len());
-        Some(match found {
-            true => vec![PathBuf::from(OsString::from_wide(&path[..length]))],
-            false => Vec::new(),
-        })
+        picked
+    }
+}
+
+/// Creates the dialog object for the kind, shows it and collects the chosen paths.
+fn shown(owner: ComWindow, dialog: &FileDialog) -> Option<Vec<PathBuf>> {
+    let save = dialog.kind == FileDialogKind::SaveFile;
+    // SAFETY: the dialog object is created and used on this COM-initialized thread, the strings
+    // passed to it live through each call, and it is shown once.
+    let chosen = unsafe {
+        if save {
+            let window: IFileSaveDialog =
+                CoCreateInstance(&FileSaveDialog, None, CLSCTX_ALL).ok()?;
+            choose(&window, dialog, owner)
+        } else {
+            let window: IFileOpenDialog =
+                CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL).ok()?;
+            choose(&window, dialog, owner)
+        }
+    };
+    match chosen {
+        Ok(paths) => Some(paths),
+        Err(error) if error.code() == CANCELLED => Some(Vec::new()),
+        Err(_) => None,
+    }
+}
+
+/// Configures and shows `window`, then collects the chosen paths.
+///
+/// The settings are best effort: like the common dialogs before, a rejected title, filter, name or
+/// initial folder still opens the dialog.
+///
+/// # Safety
+///
+/// `window` must be a dialog object of this thread, shown once, and `owner` valid on it.
+unsafe fn choose(
+    window: &IFileDialog,
+    dialog: &FileDialog,
+    owner: ComWindow,
+) -> windows::core::Result<Vec<PathBuf>> {
+    // SAFETY: every call is on the live shell dialog owned by `window`; `owner` is a valid
+    // window handle, and the shell item comes from parsing a path the caller passed in.
+    unsafe {
+        let title = dialog.title.as_ref().map(wide);
+        if let Some(title) = &title {
+            let _ = window.SetTitle(PCWSTR::from_raw(title.as_ptr()));
+        }
+        let directory = dialog.directory.as_ref().map(wide);
+        if let Some(directory) = &directory {
+            // The path may name nothing; the old dialogs ignored it and opened anyway.
+            let item: Result<IShellItem, _> = SHCreateItemFromParsingName(
+                PCWSTR::from_raw(directory.as_ptr()),
+                None::<&IBindCtx>,
+            );
+            if let Ok(item) = item {
+                let _ = window.SetFolder(&item);
+            }
+        }
+        if let Some(name) = &dialog.file_name {
+            let name = wide(name);
+            let _ = window.SetFileName(PCWSTR::from_raw(name.as_ptr()));
+        }
+        let filters = filters(dialog);
+        if !filters.is_empty() {
+            let names: Vec<Vec<u16>> = filters.iter().map(|(name, _)| wide(name)).collect();
+            let patterns: Vec<Vec<u16>> =
+                filters.iter().map(|(_, pattern)| wide(pattern)).collect();
+            let spec: Vec<COMDLG_FILTERSPEC> = names
+                .iter()
+                .zip(&patterns)
+                .map(|(name, pattern)| COMDLG_FILTERSPEC {
+                    pszName: PCWSTR::from_raw(name.as_ptr()),
+                    pszSpec: PCWSTR::from_raw(pattern.as_ptr()),
+                })
+                .collect();
+            let _ = window.SetFileTypes(&spec);
+            let _ = window.SetFileTypeIndex(1);
+        }
+        let _ = window.SetOptions(options(dialog));
+        window.Show(Some(owner))?;
+        let mut paths = Vec::new();
+        if dialog.kind == FileDialogKind::OpenFiles {
+            let results = window.cast::<IFileOpenDialog>()?.GetResults()?;
+            for index in 0..results.GetCount()? {
+                paths.push(path(&results.GetItemAt(index)?)?);
+            }
+        } else {
+            paths.push(path(&window.GetResult()?)?);
+        }
+        Ok(paths)
+    }
+}
+
+/// The file system path of a chosen item.
+///
+/// # Safety
+///
+/// `item` must be a valid shell item; its display name is freed here.
+unsafe fn path(item: &IShellItem) -> windows::core::Result<PathBuf> {
+    // SAFETY: `item` is a live shell item handed over by the dialog, and its display name
+    // buffer is freed exactly once below.
+    unsafe {
+        let name = item.GetDisplayName(SIGDN_FILESYSPATH)?;
+        let path = PathBuf::from(OsString::from_wide(name.as_wide()));
+        // SAFETY: `name` was allocated by the shell and is freed once here.
+        CoTaskMemFree(name.as_ptr().cast());
+        Ok(path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{filters, options};
+    use crate::file_dialog::FileDialog;
+
+    #[test]
+    fn options_chooses_flags_per_kind() {
+        use super::{
+            FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR,
+            FOS_OVERWRITEPROMPT, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS,
+        };
+        let base = FOS_NOCHANGEDIR | FOS_PATHMUSTEXIST;
+        assert_eq!(options(&FileDialog::open_file()), base | FOS_FILEMUSTEXIST);
+        assert_eq!(
+            options(&FileDialog::open_files()),
+            base | FOS_FILEMUSTEXIST | FOS_ALLOWMULTISELECT
+        );
+        assert_eq!(
+            options(&FileDialog::open_folder()),
+            base | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM
+        );
+        assert_eq!(
+            options(&FileDialog::save_file()),
+            base | FOS_OVERWRITEPROMPT
+        );
+    }
+
+    #[test]
+    fn filters_map_names_and_patterns() {
+        let dialog = FileDialog::open_files().filter("Images", &["png", "jpg"]).filter("All", &[]);
+        assert_eq!(
+            filters(&dialog),
+            [
+                ("Images (*.png;*.jpg)".to_owned(), "*.png;*.jpg".to_owned()),
+                ("All ()".to_owned(), String::new()),
+            ]
+        );
+    }
+
+    #[test]
+    fn filters_drop_nul_bytes() {
+        let dialog = FileDialog::open_file().filter("Im\0ages", &["p\0ng"]);
+        assert_eq!(
+            filters(&dialog),
+            [("Images (*.png)".to_owned(), "*.png".to_owned())]
+        );
+    }
+
+    #[test]
+    fn filters_without_filters_are_empty() {
+        assert!(filters(&FileDialog::open_file()).is_empty());
     }
 }
