@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "CodeGraphContext": {
+      "command": "cgc",
+      "args": [
+        "mcp",
+        "start"
+      ],
+      "disabled": true
+    }
+  }
+}

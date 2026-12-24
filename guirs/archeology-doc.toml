@@ -1,0 +1,246 @@
+[project]
+id = "b68ccb8b-c464-4143-ae51-9e25662636b8"
+name = "guirs"
+language = "en"
+
+[paths]
+knowledge = "knowledge"
+docs = "docs"
+exclude = [
+    "**/vendor/**",
+    "**/node_modules/**",
+    "**/target/**",
+    "**/dist/**",
+    "*.min.js",
+]
+
+[scan]
+git_history = true
+max_file_size_kb = 512
+secrets_patterns = [
+    ".env*",
+    "*.pem",
+    "*.key",
+    "credentials*",
+    "*.p12",
+    "*.pfx",
+    "*.jks",
+    "*.keystore",
+    "*id_rsa*",
+    "*id_ed25519*",
+    "*id_ecdsa*",
+    ".npmrc",
+    ".pypirc",
+    ".netrc",
+    ".git-credentials",
+    "*.tfvars",
+    "*.tfstate",
+    "secrets.*",
+    "*.secret",
+    ".aws/**",
+    ".docker/config.json",
+    "*.kdbx",
+]
+
+[plan]
+max_files_per_task = 40
+max_bytes_per_task = 400000
+priority = [
+    "entrypoints",
+    "hotspots",
+    "untested",
+]
+size = "auto"
+
+[links]
+style = "wikilink"
+
+[agent]
+default = "qwen"
+timeout_secs = 900
+retries = 1
+
+[agent.adapters.aider]
+command = "aider"
+args = [
+    "--message-file",
+    "{prompt_file}",
+    "--yes-always",
+    "--no-auto-commits",
+]
+mode = "headless"
+stdin = false
+
+[agent.adapters.aider.env]
+
+[agent.adapters.amp]
+command = "amp"
+args = [
+    "--dangerously-allow-all",
+    "-x",
+    "{prompt_file_content}",
+]
+mode = "headless"
+stdin = false
+
+[agent.adapters.amp.env]
+
+[agent.adapters.claude]
+command = "claude"
+args = [
+    "-p",
+    "--permission-mode",
+    "acceptEdits",
+]
+mode = "headless"
+stdin = true
+interactive_args = [
+    "--permission-mode",
+    "acceptEdits",
+    "{prompt_file_content}",
+]
+
+[agent.adapters.claude.env]
+
+[agent.adapters.codex]
+command = "codex"
+args = [
+    "exec",
+    "-s",
+    "workspace-write",
+    "-",
+]
+mode = "headless"
+stdin = true
+interactive_args = ["{prompt_file_content}"]
+
+[agent.adapters.codex.env]
+
+[agent.adapters.copilot]
+command = "copilot"
+args = [
+    "-p",
+    "{prompt_file_content}",
+    "--allow-all-tools",
+]
+mode = "headless"
+stdin = false
+
+[agent.adapters.copilot.env]
+
+[agent.adapters.cursor]
+command = "agent"
+args = [
+    "-p",
+    "--force",
+    "--output-format",
+    "text",
+    "{prompt_file_content}",
+]
+mode = "headless"
+stdin = false
+interactive_args = ["{prompt_file_content}"]
+
+[agent.adapters.cursor.env]
+
+[agent.adapters.devin]
+command = "devin"
+args = [
+    "-p",
+    "--permission-mode",
+    "smart",
+    "--respect-workspace-trust",
+    "false",
+    "--prompt-file",
+    "{prompt_file}",
+]
+mode = "headless"
+stdin = false
+interactive_args = [
+    "--permission-mode",
+    "smart",
+    "--prompt-file",
+    "{prompt_file}",
+]
+
+[agent.adapters.devin.env]
+
+[agent.adapters.gemini]
+command = "gemini"
+args = [
+    "--approval-mode",
+    "auto_edit",
+]
+mode = "headless"
+stdin = true
+interactive_args = [
+    "--approval-mode",
+    "auto_edit",
+    "-i",
+    "{prompt_file_content}",
+]
+
+[agent.adapters.gemini.env]
+
+[agent.adapters.goose]
+command = "goose"
+args = [
+    "run",
+    "-i",
+    "-",
+]
+mode = "headless"
+stdin = true
+
+[agent.adapters.goose.env]
+
+[agent.adapters.manual]
+args = []
+mode = "export"
+stdin = false
+
+[agent.adapters.manual.env]
+
+[agent.adapters.opencode]
+command = "opencode"
+args = [
+    "run",
+    "{prompt_file_content}",
+]
+mode = "headless"
+stdin = false
+
+[agent.adapters.opencode.env]
+
+[agent.adapters.qwen]
+command = "qwen"
+args = [
+    "--approval-mode",
+    "auto-edit",
+]
+mode = "headless"
+stdin = true
+interactive_args = [
+    "--approval-mode",
+    "auto-edit",
+    "-i",
+    "{prompt_file_content}",
+]
+
+[agent.adapters.qwen.env]
+
+[site]
+enabled = true
+include_knowledge = true
+include_specs = true
+
+[openspec]
+enabled = "auto"
+path = "openspec"
+validate_with_cli = true
+baseline = "change"
+stale_change_days = 30
+
+[context]
+adapters = []
+skills = true

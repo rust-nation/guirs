@@ -1,0 +1,24 @@
+[
+  {
+    "text": "Knowledge base",
+    "collapsed": true,
+    "items": [
+      {
+        "text": "Conventions",
+        "link": "/wiki/memory/conventions"
+      },
+      {
+        "text": "Decisions",
+        "link": "/wiki/memory/decisions"
+      },
+      {
+        "text": "Confirmed facts",
+        "link": "/wiki/memory/facts"
+      },
+      {
+        "text": "Open questions",
+        "link": "/wiki/memory/open-questions"
+      }
+    ]
+  }
+]
