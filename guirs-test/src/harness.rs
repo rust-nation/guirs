@@ -564,6 +564,18 @@ impl<A: App> Harness<A> {
     /// ```
     #[track_caller]
     pub fn assert_snapshot(&self, name: &str) {
+        self.assert_snapshot_with(name, &snapshot::SnapshotOptions::exact());
+    }
+
+    /// Like [`assert_snapshot`](Harness::assert_snapshot), comparing with the given tolerance
+    /// settings in [`SnapshotOptions`](crate::SnapshotOptions).
+    ///
+    /// # Panics
+    ///
+    /// Panics if the image differs beyond `options`, no reference exists, or files cannot be read
+    /// or written.
+    #[track_caller]
+    pub fn assert_snapshot_with(&self, name: &str, options: &snapshot::SnapshotOptions) {
         let image = self.snapshot();
         let (path, pixels) = (snapshot::reference(name), snapshot::rgba(image));
         let checked = snapshot::check(
@@ -572,10 +584,51 @@ impl<A: App> Harness<A> {
             image.height,
             &pixels,
             snapshot::records(),
+            options,
         );
         if let Err(problem) = checked {
             panic!("snapshot {name:?}: {problem}");
         }
+    }
+
+    /// Compares only `rect` (in logical pixels) of the last frame with the reference image `name`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the cropped image differs beyond `options`, no reference exists, or files cannot
+    /// be read or written.
+    #[track_caller]
+    pub fn assert_region_snapshot(
+        &self,
+        name: &str,
+        rect: guirs::Rect,
+        options: &snapshot::SnapshotOptions,
+    ) {
+        let image = self.snapshot();
+        let (width, height, pixels) = snapshot::crop_rgba(image, rect, self.scale);
+        let path = snapshot::reference(name);
+        let checked = snapshot::check(
+            &path,
+            width,
+            height,
+            &pixels,
+            snapshot::records(),
+            options,
+        );
+        if let Err(problem) = checked {
+            panic!("region snapshot {name:?}: {problem}");
+        }
+    }
+
+    /// Saves the last frame as a PNG file to `path` for debugging or visual inspection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message if the file cannot be written.
+    pub fn save_snapshot(&self, path: impl AsRef<std::path::Path>) -> Result<(), String> {
+        let image = self.snapshot();
+        let pixels = snapshot::rgba(image);
+        snapshot::save(path.as_ref(), image.width, image.height, &pixels)
     }
 }
 

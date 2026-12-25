@@ -77,6 +77,7 @@ use guirs::{FontSet, FontSpec};
 pub use element::Element;
 pub use guirs::accesskit::Role;
 pub use harness::{Harness, Setup};
+pub use snapshot::SnapshotOptions;
 
 /// Returns the fonts a [`Harness`] draws with unless its [`Setup`] has others: Inter for the
 /// interface and Geist Mono for monospaced text. They are part of the test program, so text
