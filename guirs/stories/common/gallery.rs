@@ -275,9 +275,6 @@ impl Gallery {
                 }
                 ui.menu_separator();
                 ui.menu_label("Framework text");
-                if ui.menu_item("中文").clicked() {
-                    ui.set_locale(Locale::zh_cn());
-                }
                 if ui.menu_item("English").clicked() {
                     ui.set_locale(Locale::en());
                 }

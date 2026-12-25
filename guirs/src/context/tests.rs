@@ -55,3 +55,15 @@ fn without_motion_the_target_is_shown_at_once() {
     assert_eq!(t.step(1.0, 0.016, 0.0), 1.0);
     assert_eq!(t.step(0.0, 0.016, 0.0), 0.0);
 }
+
+#[test]
+fn delay_waits_before_moving() {
+    use crate::Easing;
+    let mut t = Transition::at(0.0);
+    assert_eq!(t.step_motion(1.0, 0.05, 0.2, 0.1, Easing::Linear), 0.0);
+    assert_eq!(t.step_motion(1.0, 0.05, 0.2, 0.1, Easing::Linear), 0.0);
+    // Once delay finishes, remaining dt advances progress smoothly.
+    let v = t.step_motion(1.0, 0.1, 0.2, 0.1, Easing::Linear);
+    assert!((v - 0.5).abs() < 1e-5, "expected ~0.5, got {v}");
+    assert_eq!(t.step_motion(1.0, 0.15, 0.2, 0.1, Easing::Linear), 1.0);
+}

@@ -13,7 +13,7 @@
   </p>
   <p>
     <a href="https://github.com/rust-nation/guirs/actions/workflows/ci.yml"><img src="https://github.com/rust-nation/guirs/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License"></a>
     <a href="Cargo.toml"><img src="https://img.shields.io/badge/rust-1.89%2B-orange.svg" alt="Rust 1.89+"></a>
   </p>
 </div>
@@ -172,4 +172,4 @@ GUIRS would not have been possible without these projects:
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE). The renderer was split out from [Winc](https://github.com/DEEIX-AI/Winc); see [`NOTICE`](NOTICE).
+Licensed under the [MIT License](LICENSE). The renderer was split out from [Winc](https://github.com/DEEIX-AI/Winc); see [`NOTICE`](NOTICE).

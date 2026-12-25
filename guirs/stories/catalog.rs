@@ -9,6 +9,6 @@ fn main() -> Result<(), guirs::Error> {
     let options = Options::new("GUIRS Catalog")
         .size(900, 760)
         .min_size(480, 320)
-        .locale(Locale::zh_cn());
+        .locale(Locale::en());
     guirs::run(options, catalog::Catalog::new())
 }

@@ -284,7 +284,7 @@ GUIRS draws its own title bar. On Windows:
   button takes Snap Layouts.
 - The source: `guirs/src/platform.rs` (the facade) and
   `guirs/src/platform/windows/` (the backend), with
-  `guirs/examples/windows.rs` and the tests in
+  `guirs/stories/windows.rs` and the tests in
   `guirs/tests/integration/windows.rs` as working examples.
 
 ---

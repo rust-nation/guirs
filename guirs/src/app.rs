@@ -441,6 +441,8 @@ fenced! {
         pub locale: Locale,
         /// Interface zoom factor (1.0 for none), shared by all windows. See [`Options::zoom`].
         pub zoom: f32,
+        /// Presentation backend (`Auto`, `Cpu`, or `Gpu`). See [`Options::backend`].
+        pub backend: crate::RenderBackend,
         /// `id` of the page's `<canvas>` to draw into (web only). See [`Options::canvas`].
         #[cfg(target_arch = "wasm32")]
         pub canvas: Option<String>,
@@ -477,6 +479,7 @@ impl Default for Options {
             keymap: Keymap::new(),
             locale: Locale::en(),
             zoom: 1.0,
+            backend: crate::RenderBackend::Auto,
             #[cfg(target_arch = "wasm32")]
             canvas: None,
         }
@@ -492,6 +495,29 @@ impl Options {
                 ..Options::default()
             }
         }
+    }
+
+    /// Selects the presentation backend (`Auto`, `Cpu`, or `Gpu`).
+    ///
+    /// `Gpu` uses `wgpu` when the `gpu` feature is enabled and falls back to CPU (`softbuffer`)
+    /// if no compatible GPU adapter is available. `Cpu` always uses `softbuffer`.
+    #[must_use]
+    pub fn backend(mut self, backend: crate::RenderBackend) -> Options {
+        self.backend = backend;
+        self
+    }
+
+    /// Forces CPU software presentation (`softbuffer`).
+    #[must_use]
+    pub fn cpu(self) -> Options {
+        self.backend(crate::RenderBackend::Cpu)
+    }
+
+    /// Prefers GPU presentation (`wgpu`) when the `gpu` feature is enabled, falling back to CPU
+    /// if unavailable.
+    #[must_use]
+    pub fn gpu(self) -> Options {
+        self.backend(crate::RenderBackend::Gpu)
     }
 
     fenced! {
@@ -731,7 +757,10 @@ impl Options {
     }
 
     fenced! {
-        "Sets the built-in [`Locale`] text."; "use guirs::{Locale, Options};\n\nlet options = Options::new(\"笔记\").locale(Locale::zh_cn());\nassert_eq!(options.locale.ok, \"确定\");";
+        "Sets the built-in [`Locale`] text."; "use guirs::{Locale, Options};
+
+let options = Options::new(\"Notes\").locale(Locale::en());
+assert_eq!(options.locale.cancel, \"Cancel\");";
         #[must_use]
         pub fn locale(mut self, locale: Locale) -> Options {
             self.locale = locale;

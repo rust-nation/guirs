@@ -13,6 +13,12 @@ readme = "README.md"
 keywords = ["guirs", "rendering", "text", "software-rendering"]
 categories = ["gui", "rendering"]
 
+[features]
+default = []
+# Present frames through a wgpu surface instead of softbuffer on desktop platforms. Optional:
+# without it, or when no compatible GPU adapter is available, the software presenter is used.
+gpu = ["dep:wgpu", "dep:pollster"]
+
 [dependencies]
 winit.workspace = true
 harfrust.workspace = true
@@ -37,6 +43,9 @@ libc.workspace = true
 
 [target.'cfg(not(any(target_vendor = "apple", target_os = "android", target_arch = "wasm32")))'.dependencies]
 softbuffer.workspace = true
+# GPU presentation, only when the `gpu` feature is on.
+wgpu = { workspace = true, optional = true }
+pollster = { workspace = true, optional = true }
 
 # Copies what changed into the window's `ANativeWindow`; already built for winit.
 [target.'cfg(target_os = "android")'.dependencies]

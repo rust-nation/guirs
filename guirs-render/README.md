@@ -18,5 +18,5 @@ assert_eq!((image.width, image.height), (400, 200));
 # Ok::<(), guirs_render::Error>(())
 ```
 
-Licensed under Apache-2.0. The license does not cover the GUIRS name or logo; see
+Licensed under MIT. The license does not cover the GUIRS name or logo; see
 [TRADEMARKS.md](https://github.com/DEEIX-AI/guirs/blob/main/TRADEMARKS.md).

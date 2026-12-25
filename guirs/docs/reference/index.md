@@ -60,5 +60,5 @@ and routes input back through `Response` handles.
 
 ## Working on GUIRS itself
 
-- [Examples and testing](examples-and-testing.md) — the runnable examples,
+- [Stories and testing](stories-and-testing.md) — the runnable stories and Storybook workshop,
   the integration suite and the doctest harness.

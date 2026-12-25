@@ -1328,7 +1328,7 @@ impl Catalog {
             ui.column().w(320).children(|ui| {
                 ui.accordion().default_open(0).children(|a| {
                     a.item("Is it free?").children(|ui| {
-                        ui.text("Yes, under the Apache 2.0 license.").muted();
+                        ui.text("Yes, under the MIT license.").muted();
                     });
                     a.item("Does it need a GPU?").children(|ui| {
                         ui.text("No. Everything is drawn on the CPU.").muted();

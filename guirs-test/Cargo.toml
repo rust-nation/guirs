@@ -6,7 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 publish = true
 # The fonts in `fonts/` are under the SIL Open Font License.
-license = "Apache-2.0 AND OFL-1.1"
+license = "MIT AND OFL-1.1"
 repository.workspace = true
 homepage.workspace = true
 authors.workspace = true

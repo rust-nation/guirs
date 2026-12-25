@@ -27,6 +27,7 @@ accesskit.workspace = true
 accesskit_winit.workspace = true
 zune-jpeg = { workspace = true, optional = true }
 image-webp = { workspace = true, optional = true }
+resvg = { workspace = true, optional = true }
 # Where lines may break.
 icu_segmenter.workspace = true
 fluent-bundle = { workspace = true, optional = true }
@@ -40,11 +41,16 @@ default = []
 jpeg = ["dep:zune-jpeg"]
 # WebP decoding (`Bitmap::from_webp`).
 webp = ["dep:image-webp"]
+# Full SVG rendering (`Bitmap::from_svg`, `Bitmap::from_svg_str`, `Bitmap::from_svg_sized`).
+svg = ["dep:resvg"]
 # Wraps Thai, Lao, Khmer and Myanmar between words; without it, anywhere between characters.
 # Their dictionaries add about 1.1 MB to the program.
 word-break = []
 # Translations of the application's text in Fluent files (`guirs::i18n`, `t!`).
 i18n = ["dep:fluent-bundle", "dep:fluent-syntax", "dep:fluent-langneg", "dep:unic-langid"]
+# Presents frames through a wgpu surface instead of softbuffer on desktop platforms; falls back
+# to the software presenter when no compatible GPU adapter is available.
+gpu = ["guirs-render/gpu"]
 
 [package.metadata.docs.rs]
 all-features = true
@@ -118,8 +124,57 @@ web-sys = { workspace = true, features = ["Clipboard", "Document", "Element", "H
 sys-locale = { workspace = true, features = ["js"] }
 
 [[example]]
+name = "storybook"
+path = "stories/storybook.rs"
+
+[[example]]
+name = "canvas"
+path = "stories/canvas.rs"
+
+[[example]]
+name = "catalog"
+path = "stories/catalog.rs"
+
+[[example]]
+name = "gallery"
+path = "stories/gallery.rs"
+
+[[example]]
+name = "hello"
+path = "stories/hello.rs"
+
+[[example]]
 name = "i18n"
+path = "stories/i18n.rs"
 required-features = ["i18n"]
+
+[[example]]
+name = "icons"
+path = "stories/icons.rs"
+
+[[example]]
+name = "list"
+path = "stories/list.rs"
+
+[[example]]
+name = "multi_agent"
+path = "stories/multi_agent.rs"
+
+[[example]]
+name = "overlay"
+path = "stories/overlay.rs"
+
+[[example]]
+name = "profile"
+path = "stories/profile.rs"
+
+[[example]]
+name = "theme"
+path = "stories/theme.rs"
+
+[[example]]
+name = "windows"
+path = "stories/windows.rs"
 
 [dev-dependencies]
 accesskit_consumer.workspace = true

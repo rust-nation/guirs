@@ -1,0 +1,31 @@
+[package]
+name = "guirs-storybook"
+description = "Interactive Storybook workshop for GUIRS with optional hot-lib-reloader support."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "storybook_lib"
+crate-type = ["rlib", "dylib"]
+
+[[bin]]
+name = "storybook"
+path = "src/main.rs"
+
+[features]
+default = []
+# Enable live reloading of `storybook_lib` while the Storybook window stays open.
+reload = ["dep:hot-lib-reloader"]
+# Present frames through the optional wgpu surface.
+gpu = ["guirs/gpu"]
+
+[dependencies]
+guirs.workspace = true
+hot-lib-reloader = { workspace = true, optional = true }
+
+[lints]
+workspace = true

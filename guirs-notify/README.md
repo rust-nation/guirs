@@ -36,5 +36,5 @@ Create the `Notifications` once, with `Notifications::new(name, ui.waker())`. Th
 [notifications guide](https://github.com/DEEIX-AI/guirs/blob/main/docs/notifications.md) covers
 permission, the application in front, and running from an app bundle on macOS.
 
-Licensed under Apache-2.0. The license does not cover the GUIRS name or logo; see
+Licensed under MIT. The license does not cover the GUIRS name or logo; see
 [TRADEMARKS.md](https://github.com/DEEIX-AI/guirs/blob/main/TRADEMARKS.md).

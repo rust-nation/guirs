@@ -1,7 +1,7 @@
 //! Built-in text of the framework.
 
 fenced! {
-    "The framework's own text, such as alert buttons and the touch edit menu.\n\nStart from a built-in locale ([`Locale::en`], the default, [`Locale::zh_cn`],\n[`Locale::zh_tw`], [`Locale::ja`], [`Locale::ko`], [`Locale::ar`], [`Locale::he`], and the\nEuropean ones [`Locale::fr`], [`Locale::de`], [`Locale::es`], [`Locale::it`], [`Locale::pt`],\n[`Locale::nl`], [`Locale::pl`], [`Locale::ru`]), one chosen by language\n([`Locale::for_language`], [`Locale::system`]), and set it with\n[`Options::locale`](crate::Options::locale) or [`Ui::set_locale`](crate::Ui::set_locale).\nApplication text is not translated."; "use guirs::{Locale, Options};\n\nlet mut locale = Locale::zh_cn();\nlocale.ok = \"好\";\nlet options = Options::new(\"笔记\").locale(locale);\nassert_eq!(options.locale.cancel, \"取消\");";
+    "The framework's own text, such as alert buttons and the touch edit menu.\n\nStart from a built-in locale ([`Locale::en`], the default, [`Locale::ja`], [`Locale::ko`], [`Locale::ar`], [`Locale::he`], and the\nEuropean ones [`Locale::fr`], [`Locale::de`], [`Locale::es`], [`Locale::it`], [`Locale::pt`],\n[`Locale::nl`], [`Locale::pl`], [`Locale::ru`]), one chosen by language\n([`Locale::for_language`], [`Locale::system`]), and set it with\n[`Options::locale`](crate::Options::locale) or [`Ui::set_locale`](crate::Ui::set_locale).\nApplication text is not translated."; "use guirs::{Locale, Options};\n\nlet mut locale = Locale::en();\nlocale.cancel = \"Cancel\";\nlet options = Options::new(\"Notes\").locale(locale);\nassert_eq!(options.locale.cancel, \"Cancel\");";
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     #[non_exhaustive]
     pub struct Locale {
@@ -173,127 +173,9 @@ impl Locale {
             }
         }
     }
-
-    fenced! {
-        "Returns Simplified Chinese text."; "use guirs::Locale;\n\nassert_eq!(Locale::zh_cn().select_all, \"全选\");";
-        pub const fn zh_cn() -> Locale {
-            Locale {
-                ok: "确定",
-                cancel: "取消",
-                cut: "剪切",
-                copy: "拷贝",
-                paste: "粘贴",
-                select_all: "全选",
-                decrease: "减少",
-                increase: "增加",
-                clear: "清除",
-                close: "关闭",
-                show_password: "显示密码",
-                hide_password: "隐藏密码",
-                search: "搜索…",
-                no_results: "没有匹配的选项",
-                create: "创建“{text}”",
-                months: [
-                    "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月",
-                    "12月",
-                ],
-                weekdays: ["一", "二", "三", "四", "五", "六", "日"],
-                month_heading: "{year}年{month}",
-                week_starts_on_sunday: false,
-                previous_month: "上个月",
-                next_month: "下个月",
-                twelve_hour_clock: false,
-                day_period_first: true,
-                am: "上午",
-                pm: "下午",
-                hour: "小时",
-                minute: "分钟",
-                day_period: "上午/下午",
-                pagination: "分页",
-                previous_page: "上一页",
-                next_page: "下一页",
-                page: "第 {page} 页",
-                current_page: "第 {page} 页，当前页",
-                breadcrumb: "面包屑导航",
-                steps: "步骤",
-                step_done: "{step}，已完成",
-                step_failed: "{step}，失败",
-                pick_date: "选择日期",
-                pick_date_range: "选择日期范围",
-                minimum: "最小值",
-                maximum: "最大值",
-                saturation_brightness: "饱和度和亮度",
-                hue: "色相",
-                opacity: "不透明度",
-                open_file: "打开文件",
-                open_folder: "打开文件夹",
-                save_file: "保存文件",
-                rtl: false,
-            }
-        }
-    }
 }
 
 impl Locale {
-    fenced! {
-        "Returns Traditional Chinese text."; "use guirs::Locale;\n\nassert_eq!(Locale::zh_tw().select_all, \"全選\");";
-        pub const fn zh_tw() -> Locale {
-            Locale {
-                ok: "確定",
-                cancel: "取消",
-                cut: "剪下",
-                copy: "拷貝",
-                paste: "貼上",
-                select_all: "全選",
-                decrease: "減少",
-                increase: "增加",
-                clear: "清除",
-                close: "關閉",
-                show_password: "顯示密碼",
-                hide_password: "隱藏密碼",
-                search: "搜尋…",
-                no_results: "沒有符合的選項",
-                create: "建立「{text}」",
-                months: [
-                    "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月",
-                    "12月",
-                ],
-                weekdays: ["一", "二", "三", "四", "五", "六", "日"],
-                month_heading: "{year}年{month}",
-                week_starts_on_sunday: true,
-                previous_month: "上個月",
-                next_month: "下個月",
-                twelve_hour_clock: true,
-                day_period_first: true,
-                am: "上午",
-                pm: "下午",
-                hour: "小時",
-                minute: "分鐘",
-                day_period: "上午/下午",
-                pagination: "分頁",
-                previous_page: "上一頁",
-                next_page: "下一頁",
-                page: "第 {page} 頁",
-                current_page: "第 {page} 頁，目前頁",
-                breadcrumb: "麵包屑導覽",
-                steps: "步驟",
-                step_done: "{step}，已完成",
-                step_failed: "{step}，失敗",
-                pick_date: "選擇日期",
-                pick_date_range: "選擇日期範圍",
-                minimum: "最小值",
-                maximum: "最大值",
-                saturation_brightness: "飽和度與亮度",
-                hue: "色相",
-                opacity: "不透明度",
-                open_file: "開啟檔案",
-                open_folder: "開啟資料夾",
-                save_file: "儲存檔案",
-                rtl: false,
-            }
-        }
-    }
-
     fenced! {
         "Returns Japanese text."; "use guirs::Locale;\n\nassert_eq!(Locale::ja().cancel, \"キャンセル\");";
         pub const fn ja() -> Locale {
@@ -1003,7 +885,7 @@ impl Locale {
     }
 
     fenced! {
-        "Returns the built-in locale for a language tag such as `\"en-US\"`, `\"zh-Hans-CN\"` or\n`\"ja\"`, or `None` when there is none for that language. Chinese tags with `Hant`, `TW`,\n`HK` or `MO` get Traditional Chinese; other Chinese tags get Simplified Chinese.\n\nCase is ignored, and `_` separates as `-` does, so `\"zh_TW.UTF-8\"` also works."; "use guirs::Locale;\n\nassert_eq!(Locale::for_language(\"zh-Hant-HK\"), Some(Locale::zh_tw()));\nassert_eq!(Locale::for_language(\"ko-KR\"), Some(Locale::ko()));\nassert_eq!(Locale::for_language(\"sv-SE\"), None);";
+        "Returns the built-in locale for a language tag such as `\"en-US\"` or\n`\"ja\"`, or `None` when there is none for that language.\n\nCase is ignored, and `_` separates as `-` does, so `\"en_US.UTF-8\"` also works."; "use guirs::Locale;\n\nassert_eq!(Locale::for_language(\"ko-KR\"), Some(Locale::ko()));\nassert_eq!(Locale::for_language(\"sv-SE\"), None);";
         pub fn for_language(tag: &str) -> Option<Locale> {
             let tag = tag.split(['.', '@']).next().unwrap_or_default();
             let mut parts = tag.split(['-', '_']).map(str::to_ascii_lowercase);
@@ -1022,21 +904,6 @@ impl Locale {
                 "pl" => Some(Locale::pl()),
                 "ru" => Some(Locale::ru()),
                 "ko" => Some(Locale::ko()),
-                "zh" => {
-                    let mut traditional = false;
-                    for part in parts {
-                        match part.as_str() {
-                            "hans" => return Some(Locale::zh_cn()),
-                            "hant" | "tw" | "hk" | "mo" => traditional = true,
-                            _ => {}
-                        }
-                    }
-                    Some(if traditional {
-                        Locale::zh_tw()
-                    } else {
-                        Locale::zh_cn()
-                    })
-                }
                 _ => None,
             }
         }
@@ -1054,7 +921,7 @@ impl Locale {
 }
 
 fenced! {
-    "Returns the languages the user prefers, most preferred first, as tags such as `\"en-US\"` or\n`\"zh-Hans-CN\"`. Empty when the system does not say.\n\nRead from the system's language settings on the desktop and phones, and from the browser on\nthe web. Use it to choose the application's own translations;\n[`Locale::for_language`] chooses the framework's."; "let chinese = guirs::preferred_languages().first().is_some_and(|tag| tag.starts_with(\"zh\"));\nlet title = if chinese { \"笔记\" } else { \"Notes\" };";
+    "Returns the languages the user prefers, most preferred first, as tags such as `\"en-US\"` or\n`\"ja-JP\"`. Empty when the system does not say.\n\nRead from the system's language settings on the desktop and phones, and from the browser on\nthe web. Use it to choose the application's own translations;\n[`Locale::for_language`] chooses the framework's."; "let japanese = guirs::preferred_languages().first().is_some_and(|tag| tag.starts_with(\"ja\"));\nlet title = if japanese { \"Notes\" } else { \"Notes\" };";
     pub fn preferred_languages() -> Vec<String> {
         sys_locale::get_locales().collect()
     }
@@ -1110,8 +977,6 @@ mod tests {
         assert!(Locale::he().rtl);
         for locale in [
             Locale::en(),
-            Locale::zh_cn(),
-            Locale::zh_tw(),
             Locale::ja(),
             Locale::ko(),
             Locale::fr(),
@@ -1131,8 +996,6 @@ mod tests {
     fn patterns_keep_their_placeholders() {
         for locale in [
             Locale::en(),
-            Locale::zh_cn(),
-            Locale::zh_tw(),
             Locale::ja(),
             Locale::ko(),
             Locale::ar(),
@@ -1163,8 +1026,6 @@ mod tests {
     fn every_built_in_locale_has_a_full_calendar() {
         for locale in [
             Locale::en(),
-            Locale::zh_cn(),
-            Locale::zh_tw(),
             Locale::ja(),
             Locale::ko(),
             Locale::ar(),

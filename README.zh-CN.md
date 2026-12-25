@@ -13,7 +13,7 @@
   </p>
   <p>
     <a href="https://github.com/rust-nation/guirs/actions/workflows/ci.yml"><img src="https://github.com/rust-nation/guirs/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License"></a>
     <a href="Cargo.toml"><img src="https://img.shields.io/badge/rust-1.89%2B-orange.svg" alt="Rust 1.89+"></a>
   </p>
 </div>
@@ -172,4 +172,4 @@ GUIRS 的诞生离不开以下项目：
 
 ## 许可
 
-采用 [Apache License 2.0](LICENSE) 许可。渲染层拆分自 [Winc](https://github.com/DEEIX-AI/Winc)，见 [`NOTICE`](NOTICE)。
+采用 [MIT License](LICENSE) 许可。渲染层拆分自 [Winc](https://github.com/DEEIX-AI/Winc)，见 [`NOTICE`](NOTICE)。

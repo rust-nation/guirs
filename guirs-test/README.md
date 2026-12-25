@@ -45,6 +45,6 @@ A test runs the same on every machine: text is drawn with fonts built into the t
 transitions are off unless asked for, and time passes only when the test says so. The
 [testing guide](https://github.com/DEEIX-AI/guirs/blob/main/docs/testing.md) covers each part.
 
-Licensed under Apache-2.0. The fonts tests draw with, Inter and Geist Mono, are under the SIL Open
+Licensed under MIT. The fonts tests draw with, Inter and Geist Mono, are under the SIL Open
 Font License 1.1; their license texts are in `fonts/`. The license does not cover the GUIRS name or
 logo; see [TRADEMARKS.md](https://github.com/DEEIX-AI/guirs/blob/main/TRADEMARKS.md).

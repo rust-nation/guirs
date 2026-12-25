@@ -90,10 +90,9 @@ impl<'u, 'a> Collapsible<'u, 'a> {
             if let Some(bound) = bound {
                 *bound = open;
             }
-            let turn = match open {
-                true => ui.anim_slower(&mut c, 1.0, REVEAL),
-                false => ui.anim_slower(&mut c, 0.0, REVEAL),
-            };
+            let target = if open { 1.0 } else { 0.0 };
+            let motion = crate::motion::Motion::new(theme.motion * REVEAL).tailwind_ease_in_out();
+            let turn = ui.anim_motion(&mut c, target, motion);
             let hovered = c.response.hovered;
             let hover = ui.anim(&mut c, if hovered { 1.0 } else { 0.0 });
             let ring = c.ring;
@@ -104,12 +103,6 @@ impl<'u, 'a> Collapsible<'u, 'a> {
                     .focus_ring(&theme, ring)
                     .dimmed(&theme, disabled),
             );
-            let moving = (open || turn > 0.0) && turn < 1.0;
-            if moving {
-                let parent = ui.ctx.tree.current() as usize;
-                let gap = ui.ctx.tree.nodes[parent].style.main_gap();
-                ui.open(Style::column().w_fill().gap(gap * turn), Content::Box);
-            }
             ui.nested(id, |ui| {
                 ui.disclosure_arrow(ARROW, turn);
                 ui.part_of_parent();
@@ -121,13 +114,11 @@ impl<'u, 'a> Collapsible<'u, 'a> {
             });
             let body = Style::column().w_fill().gap(theme.spacing).padding(crate::style::Edges {
                 left: crate::style::ITEM_PADDING + ARROW + ARROW_GAP,
-                ..Default::default()
+                right: crate::style::ITEM_PADDING,
+                top: 0.0,
+                bottom: 0.0,
             });
-            let result = ui.revealed(id.with("body"), (open, turn), body, f);
-            if moving {
-                ui.ctx.tree.close();
-            }
-            result
+            ui.revealed(id.with("body"), (open, turn), body, f)
         }
     }
 }
@@ -148,7 +139,7 @@ impl<'a> Ui<'a> {
         body: Style,
         f: impl FnOnce(&mut Ui<'a>) -> R,
     ) -> Option<R> {
-        if !open && turn <= 0.0 {
+        if !open && turn <= 0.02 {
             return None;
         }
         let moving = self.begin_reveal(id, turn, body);
@@ -161,8 +152,18 @@ impl<'a> Ui<'a> {
     /// [`Self::end_reveal`], which takes the returned value.
     pub(super) fn begin_reveal(&mut self, id: Id, turn: f32, body: Style) -> bool {
         let moving = turn < 1.0;
+        let body = if moving {
+            // Fade content out slightly before the clip reaches the last few pixels.
+            let fade = ((turn - 0.15) / 0.85).clamp(0.0, 1.0);
+            body.opacity(fade)
+        } else {
+            body
+        };
         if moving {
             let full = self.ctx.full_rect_of(id).map_or(0.0, |r| r.h);
+            if full <= 0.0 {
+                self.request_repaint();
+            }
             let clip = Style::column().w_fill().h(full * turn).overflow_hidden();
             self.open(clip, Content::Box);
         }

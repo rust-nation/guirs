@@ -2,7 +2,8 @@
 //!
 //! [`Renderer`] loads fonts and presents frames, drawn through [`Frame`]. Coordinates are logical
 //! pixels, scaled by [`Renderer::scale`]. Colors are non-premultiplied sRGB, packed as
-//! `0xAARRGGBB`. Apple platforms present through `IOSurface`, others through a software buffer.
+//! `0xAARRGGBB`. Apple platforms present through `IOSurface`, others through a software buffer
+//! (or through a `wgpu` surface on desktop platforms when the `gpu` feature is enabled).
 
 mod cache;
 mod color;
@@ -36,6 +37,7 @@ pub use draw::frame::{Capture, Frame};
 pub use error::Error;
 pub use geometry::{Corners, Rect};
 pub use gradient::{ColorStop, GradientShape};
+pub use present::RenderBackend;
 pub use renderer::{FontSystem, Renderer, Snapshot};
 #[doc(hidden)]
 pub use scale::scale_rgba;

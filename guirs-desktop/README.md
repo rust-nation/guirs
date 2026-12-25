@@ -53,5 +53,5 @@ Call `SingleInstance::acquire` first in `main`, and keep the `SingleInstance` fo
 program runs. The [desktop guide](https://github.com/DEEIX-AI/guirs/blob/main/docs/desktop.md)
 covers what a later launch hands over, errors, and each platform.
 
-Licensed under Apache-2.0. The license does not cover the GUIRS name or logo; see
+Licensed under MIT. The license does not cover the GUIRS name or logo; see
 [TRADEMARKS.md](https://github.com/DEEIX-AI/guirs/blob/main/TRADEMARKS.md).

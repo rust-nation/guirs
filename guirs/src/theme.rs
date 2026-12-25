@@ -95,6 +95,8 @@ fenced! {
         pub spacing: f32,
         /// Transition seconds; 0 disables.
         pub motion: f32,
+        /// Default easing curve for widget transitions.
+        pub easing: crate::motion::Easing,
         /// Disabled opacity (0–1).
         pub disabled_opacity: f32,
     }
@@ -219,6 +221,7 @@ impl Theme {
             row_height: 28.0,
             spacing: 8.0,
             motion: 0.12,
+            easing: crate::motion::Easing::EaseOut,
             disabled_opacity: 0.5,
         }
     }
@@ -285,6 +288,112 @@ impl Theme {
                     ..self
                 }
             }
+        }
+    }
+
+    /// Soft pastel light theme preset with generous rounded corners.
+    pub fn cupcake() -> Theme {
+        Theme {
+            background: Color::hex(0xfaf7f5),
+            surface: Color::hex(0xffffff),
+            muted: Color::hex(0xefeae6),
+            foreground: Color::hex(0x291334),
+            muted_foreground: Color::hex(0x6e5c78),
+            border: Color::hex(0xe4dcd6),
+            border_strong: Color::hex(0xcfc4bc),
+            ..Theme::light().with_accent(Color::hex(0x65c3c8)).with_radius(12.0)
+        }
+    }
+
+    /// Crisp light theme preset with green accent and subtle corners.
+    pub fn emerald() -> Theme {
+        Theme {
+            background: Color::hex(0xffffff),
+            surface: Color::hex(0xf8faf9),
+            muted: Color::hex(0xeff5f1),
+            foreground: Color::hex(0x333c4d),
+            ..Theme::light().with_accent(Color::hex(0x16a34a)).with_radius(6.0)
+        }
+    }
+
+    /// Calm arctic light theme preset.
+    pub fn nord() -> Theme {
+        Theme {
+            background: Color::hex(0xeceff4),
+            surface: Color::hex(0xe5e9f0),
+            muted: Color::hex(0xd8dee9),
+            foreground: Color::hex(0x2e3440),
+            muted_foreground: Color::hex(0x4c566a),
+            border: Color::hex(0xcad2df),
+            border_strong: Color::hex(0xb0bac9),
+            ..Theme::light().with_accent(Color::hex(0x5e81ac)).with_radius(6.0)
+        }
+    }
+
+    /// Cool bright sky-tinted light theme preset.
+    pub fn winter() -> Theme {
+        Theme {
+            background: Color::hex(0xffffff),
+            surface: Color::hex(0xf2f7ff),
+            muted: Color::hex(0xe3e9f4),
+            foreground: Color::hex(0x394e6a),
+            ..Theme::light().with_accent(Color::hex(0x047aff)).with_radius(8.0)
+        }
+    }
+
+    /// High-contrast yellow light theme preset.
+    pub fn cyberpunk() -> Theme {
+        Theme {
+            background: Color::hex(0xffee00),
+            surface: Color::hex(0xfff566),
+            muted: Color::hex(0xf0de00),
+            foreground: Color::hex(0x1a1a1a),
+            muted_foreground: Color::hex(0x4a4a00),
+            border: Color::hex(0xd4c300),
+            border_strong: Color::hex(0x1a1a1a),
+            ..Theme::light().with_accent(Color::hex(0xff7598)).with_radius(2.0)
+        }
+    }
+
+    /// Vivid dark theme preset with purple accent.
+    pub fn dracula() -> Theme {
+        Theme {
+            background: Color::hex(0x282a36),
+            surface: Color::hex(0x313444),
+            muted: Color::hex(0x3c3f52),
+            foreground: Color::hex(0xf8f8f2),
+            muted_foreground: Color::hex(0x9ea5c2),
+            border: Color::hex(0x44475a),
+            border_strong: Color::hex(0x6272a4),
+            ..Theme::dark().with_accent(Color::hex(0xff79c6)).with_radius(8.0)
+        }
+    }
+
+    /// Deep indigo neon dark theme preset.
+    pub fn synthwave() -> Theme {
+        Theme {
+            background: Color::hex(0x1a103d),
+            surface: Color::hex(0x221551),
+            muted: Color::hex(0x2e1e6b),
+            foreground: Color::hex(0xf9f7fd),
+            muted_foreground: Color::hex(0xb8a8e3),
+            border: Color::hex(0x3e2c82),
+            border_strong: Color::hex(0x58c7f3),
+            ..Theme::dark().with_accent(Color::hex(0xe779c1)).with_radius(8.0)
+        }
+    }
+
+    /// Warm espresso dark theme preset.
+    pub fn coffee() -> Theme {
+        Theme {
+            background: Color::hex(0x20161f),
+            surface: Color::hex(0x281c27),
+            muted: Color::hex(0x362634),
+            foreground: Color::hex(0xc59f60),
+            muted_foreground: Color::hex(0x9a8262),
+            border: Color::hex(0x453242),
+            border_strong: Color::hex(0x6d5267),
+            ..Theme::dark().with_accent(Color::hex(0xdb924b)).with_radius(8.0)
         }
     }
 

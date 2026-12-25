@@ -469,6 +469,63 @@ pub struct Style {
     pub ring: Option<(f32, Color)>,
     /// Subtree opacity, 0–1.
     pub opacity: f32,
+    /// Horizontal scale factor around the node's center (1.0 by default).
+    pub scale_x: f32,
+    /// Vertical scale factor around the node's center (1.0 by default).
+    pub scale_y: f32,
+    /// Clockwise rotation in degrees around the node's center (0.0 by default).
+    pub rotate: f32,
+    /// Horizontal and vertical translation in logical pixels (`translate-x-*`, `translate-y-*`).
+    pub translate: (f32, f32),
+    /// Horizontal and vertical skew in degrees (`skew-x-*`, `skew-y-*`).
+    pub skew: (f32, f32),
+    /// Normalized transform origin in `0.0..=1.0` (`origin-*`), default `(0.5, 0.5)` (center).
+    pub origin: (f32, f32),
+    /// Whether the node is invisible while still taking up layout space (`invisible`).
+    pub invisible: bool,
+    /// Gaussian-like blur radius in logical pixels applied to the node (`blur-*`).
+    pub blur: f32,
+    /// Blur radius in logical pixels applied behind the node (`backdrop-blur-*`).
+    pub backdrop_blur: f32,
+    /// Grayscale factor in `0.0..=1.0` (`grayscale-*`).
+    pub grayscale: f32,
+    /// Brightness multiplier (`1.0` unchanged, `brightness-*`).
+    pub brightness: f32,
+    /// Contrast multiplier (`1.0` unchanged, `contrast-*`).
+    pub contrast: f32,
+    /// Saturation multiplier (`1.0` unchanged, `saturate-*`).
+    pub saturate: f32,
+    /// Sepia amount in `0.0..=1.0` (`sepia-*`).
+    pub sepia: f32,
+    /// Color inversion amount in `0.0..=1.0` (`invert-*`).
+    pub invert: f32,
+    /// Hue rotation in degrees (`hue-rotate-*`).
+    pub hue_rotate: f32,
+    /// Backdrop grayscale factor in `0.0..=1.0` (`backdrop-grayscale-*`).
+    pub backdrop_grayscale: f32,
+    /// Backdrop brightness multiplier (`1.0` unchanged, `backdrop-brightness-*`).
+    pub backdrop_brightness: f32,
+    /// Backdrop contrast multiplier (`1.0` unchanged, `backdrop-contrast-*`).
+    pub backdrop_contrast: f32,
+    /// Backdrop saturation multiplier (`1.0` unchanged, `backdrop-saturate-*`).
+    pub backdrop_saturate: f32,
+    /// Backdrop sepia amount in `0.0..=1.0` (`backdrop-sepia-*`).
+    pub backdrop_sepia: f32,
+    /// Backdrop invert amount in `0.0..=1.0` (`backdrop-invert-*`).
+    pub backdrop_invert: f32,
+    /// Backdrop hue rotation in degrees (`backdrop-hue-rotate-*`).
+    pub backdrop_hue_rotate: f32,
+    /// Explicit stacking order within the same layer (`z-*`, 0 by default).
+    pub z_index: i32,
+    /// Whether horizontal overflow is clipped (`overflow-x-hidden`).
+    pub clip_x: bool,
+    /// Whether vertical overflow is clipped (`overflow-y-hidden`).
+    pub clip_y: bool,
+    /// Whether the node and its descendants receive pointer events (`pointer-events-auto` vs
+    /// `pointer-events-none`).
+    pub pointer_events: bool,
+    /// Hover cursor shown when the pointer is over this container (`cursor-*`).
+    pub cursor: Option<crate::input::CursorIcon>,
     /// Whether a row wraps when full. Lines are `gap_y`, or else `gap`, apart.
     pub wrap: bool,
     /// Minimum column width of a wrapping row. 0 keeps each child's own width.
@@ -528,6 +585,34 @@ impl Default for Style {
             shadow_spread: 0.0,
             ring: None,
             opacity: 1.0,
+            scale_x: 1.0,
+            scale_y: 1.0,
+            rotate: 0.0,
+            translate: (0.0, 0.0),
+            skew: (0.0, 0.0),
+            origin: (0.5, 0.5),
+            invisible: false,
+            blur: 0.0,
+            backdrop_blur: 0.0,
+            grayscale: 0.0,
+            brightness: 1.0,
+            contrast: 1.0,
+            saturate: 1.0,
+            sepia: 0.0,
+            invert: 0.0,
+            hue_rotate: 0.0,
+            backdrop_grayscale: 0.0,
+            backdrop_brightness: 1.0,
+            backdrop_contrast: 1.0,
+            backdrop_saturate: 1.0,
+            backdrop_sepia: 0.0,
+            backdrop_invert: 0.0,
+            backdrop_hue_rotate: 0.0,
+            z_index: 0,
+            clip_x: false,
+            clip_y: false,
+            pointer_events: true,
+            cursor: None,
             wrap: false,
             column_min: 0.0,
             align_self: None,
@@ -1398,6 +1483,423 @@ impl Style {
         }
     }
 
+    /// Tailwind `scale-0` (`0.0`).
+    pub const SCALE_0: f32 = 0.0;
+    /// Tailwind `scale-50` (`0.5`).
+    pub const SCALE_50: f32 = 0.5;
+    /// Tailwind `scale-75` (`0.75`).
+    pub const SCALE_75: f32 = 0.75;
+    /// Tailwind `scale-90` (`0.9`).
+    pub const SCALE_90: f32 = 0.9;
+    /// Tailwind `scale-95` (`0.95`).
+    pub const SCALE_95: f32 = 0.95;
+    /// Tailwind `scale-100` (`1.0`).
+    pub const SCALE_100: f32 = 1.0;
+    /// Tailwind `scale-105` (`1.05`).
+    pub const SCALE_105: f32 = 1.05;
+    /// Tailwind `scale-110` (`1.1`).
+    pub const SCALE_110: f32 = 1.1;
+    /// Tailwind `scale-125` (`1.25`).
+    pub const SCALE_125: f32 = 1.25;
+    /// Tailwind `scale-150` (`1.5`).
+    pub const SCALE_150: f32 = 1.5;
+
+    /// Tailwind `rotate-0` (`0°`).
+    pub const ROTATE_0: f32 = 0.0;
+    /// Tailwind `rotate-45` (`45°`).
+    pub const ROTATE_45: f32 = 45.0;
+    /// Tailwind `rotate-90` (`90°`).
+    pub const ROTATE_90: f32 = 90.0;
+    /// Tailwind `rotate-180` (`180°`).
+    pub const ROTATE_180: f32 = 180.0;
+    /// Tailwind `-rotate-45` (`-45°`).
+    pub const ROTATE_NEG_45: f32 = -45.0;
+    /// Tailwind `-rotate-90` (`-90°`).
+    pub const ROTATE_NEG_90: f32 = -90.0;
+    /// Tailwind `-rotate-180` (`-180°`).
+    pub const ROTATE_NEG_180: f32 = -180.0;
+
+    style_set! {
+        "Scales the subtree uniformly around its center (`scale-*`)."; "let s = Style::column().scale(0.95);\nassert_eq!((s.scale_x, s.scale_y), (0.95, 0.95));";
+        pub fn scale(mut self, factor: f32) -> Style {
+            self.scale_x = factor;
+            self.scale_y = factor;
+            self
+        }
+    }
+
+    style_set! {
+        "Scales the subtree horizontally around its center (`scale-x-*`)."; "assert_eq!(Style::column().scale_x(1.25).scale_x, 1.25);";
+        pub fn scale_x(mut self, factor: f32) -> Style {
+            self.scale_x = factor;
+            self
+        }
+    }
+
+    style_set! {
+        "Scales the subtree vertically around its center (`scale-y-*`)."; "assert_eq!(Style::column().scale_y(0.5).scale_y, 0.5);";
+        pub fn scale_y(mut self, factor: f32) -> Style {
+            self.scale_y = factor;
+            self
+        }
+    }
+
+    style_set! {
+        "Rotates the subtree clockwise by `degrees` around its center (`rotate-*`)."; "assert_eq!(Style::column().rotate(45.0).rotate, 45.0);";
+        pub fn rotate(mut self, degrees: f32) -> Style {
+            self.rotate = degrees;
+            self
+        }
+    }
+
+    /// Tailwind `skew-0` (`0°`).
+    pub const SKEW_0: f32 = 0.0;
+    /// Tailwind `skew-3` (`3°`).
+    pub const SKEW_3: f32 = 3.0;
+    /// Tailwind `skew-6` (`6°`).
+    pub const SKEW_6: f32 = 6.0;
+    /// Tailwind `skew-12` (`12°`).
+    pub const SKEW_12: f32 = 12.0;
+
+    /// Tailwind `origin-center` (`(0.5, 0.5)`).
+    pub const ORIGIN_CENTER: (f32, f32) = (0.5, 0.5);
+    /// Tailwind `origin-top` (`(0.5, 0.0)`).
+    pub const ORIGIN_TOP: (f32, f32) = (0.5, 0.0);
+    /// Tailwind `origin-top-right` (`(1.0, 0.0)`).
+    pub const ORIGIN_TOP_RIGHT: (f32, f32) = (1.0, 0.0);
+    /// Tailwind `origin-right` (`(1.0, 0.5)`).
+    pub const ORIGIN_RIGHT: (f32, f32) = (1.0, 0.5);
+    /// Tailwind `origin-bottom-right` (`(1.0, 1.0)`).
+    pub const ORIGIN_BOTTOM_RIGHT: (f32, f32) = (1.0, 1.0);
+    /// Tailwind `origin-bottom` (`(0.5, 1.0)`).
+    pub const ORIGIN_BOTTOM: (f32, f32) = (0.5, 1.0);
+    /// Tailwind `origin-bottom-left` (`(0.0, 1.0)`).
+    pub const ORIGIN_BOTTOM_LEFT: (f32, f32) = (0.0, 1.0);
+    /// Tailwind `origin-left` (`(0.0, 0.5)`).
+    pub const ORIGIN_LEFT: (f32, f32) = (0.0, 0.5);
+    /// Tailwind `origin-top-left` (`(0.0, 0.0)`).
+    pub const ORIGIN_TOP_LEFT: (f32, f32) = (0.0, 0.0);
+
+    style_set! {
+        "Translates the subtree by `(x, y)` logical pixels (`translate-x-*`, `translate-y-*`)."; "assert_eq!(Style::column().translate(12.0, -4.0).translate, (12.0, -4.0));";
+        pub fn translate(mut self, x: f32, y: f32) -> Style {
+            self.translate = (x, y);
+            self
+        }
+    }
+
+    style_set! {
+        "Translates the subtree horizontally by `x` logical pixels (`translate-x-*`)."; "assert_eq!(Style::column().translate_x(8.0).translate.0, 8.0);";
+        pub fn translate_x(mut self, x: f32) -> Style {
+            self.translate.0 = x;
+            self
+        }
+    }
+
+    style_set! {
+        "Translates the subtree vertically by `y` logical pixels (`translate-y-*`)."; "assert_eq!(Style::column().translate_y(8.0).translate.1, 8.0);";
+        pub fn translate_y(mut self, y: f32) -> Style {
+            self.translate.1 = y;
+            self
+        }
+    }
+
+    style_set! {
+        "Skews the subtree horizontally by `degrees` (`skew-x-*`)."; "assert_eq!(Style::column().skew_x(6.0).skew.0, 6.0);";
+        pub fn skew_x(mut self, degrees: f32) -> Style {
+            self.skew.0 = degrees;
+            self
+        }
+    }
+
+    style_set! {
+        "Skews the subtree vertically by `degrees` (`skew-y-*`)."; "assert_eq!(Style::column().skew_y(6.0).skew.1, 6.0);";
+        pub fn skew_y(mut self, degrees: f32) -> Style {
+            self.skew.1 = degrees;
+            self
+        }
+    }
+
+    style_set! {
+        "Sets the normalized transform origin `(x, y)` in `0.0..=1.0` (`origin-*`)."; "assert_eq!(Style::column().origin(0.0, 0.0).origin, (0.0, 0.0));";
+        pub fn origin(mut self, x: f32, y: f32) -> Style {
+            self.origin = (x, y);
+            self
+        }
+    }
+
+    style_set! {
+        "Hides the node visually while preserving its layout space (`invisible`)."; "assert!(Style::column().invisible().invisible);";
+        pub fn invisible(mut self) -> Style {
+            self.invisible = true;
+            self
+        }
+    }
+
+    style_set! {
+        "Shows the node visually (`visible`)."; "assert!(!Style::column().invisible().visible().invisible);";
+        pub fn visible(mut self) -> Style {
+            self.invisible = false;
+            self
+        }
+    }
+
+    style_set! {
+        "Clears any outer shadow (`shadow-none`)."; "assert!(Style::column().shadow(8, 2, guirs::Color::hex(0x000000)).shadow_none().shadow.is_none());";
+        pub fn shadow_none(mut self) -> Style {
+            self.shadow = None;
+            self
+        }
+    }
+
+    style_set! {
+        "Blurs the subtree by `px` logical pixels (`blur-*`)."; "assert_eq!(Style::column().blur(4.0).blur, 4.0);";
+        pub fn blur(mut self, px: f32) -> Style {
+            self.blur = px.max(0.0);
+            self
+        }
+    }
+
+    style_set! {
+        "Blurs pixels behind the node by `px` logical pixels (`backdrop-blur-*`)."; "assert_eq!(Style::column().backdrop_blur(8.0).backdrop_blur, 8.0);";
+        pub fn backdrop_blur(mut self, px: f32) -> Style {
+            self.backdrop_blur = px.max(0.0);
+            self
+        }
+    }
+
+    style_set! {
+        "Desaturates the subtree by `amount` (`0.0..=1.0`, `grayscale-*`)."; "assert_eq!(Style::column().grayscale(1.0).grayscale, 1.0);";
+        pub fn grayscale(mut self, amount: f32) -> Style {
+            self.grayscale = amount.clamp(0.0, 1.0);
+            self
+        }
+    }
+
+    style_set! {
+        "Multiplies subtree brightness (`1.0` unchanged, `brightness-*`)."; "assert_eq!(Style::column().brightness(1.25).brightness, 1.25);";
+        pub fn brightness(mut self, factor: f32) -> Style {
+            self.brightness = factor.max(0.0);
+            self
+        }
+    }
+
+    style_set! {
+        "Multiplies subtree contrast around mid-gray (`1.0` unchanged, `contrast-*`)."; "assert_eq!(Style::column().contrast(1.2).contrast, 1.2);";
+        pub fn contrast(mut self, factor: f32) -> Style {
+            self.contrast = factor.max(0.0);
+            self
+        }
+    }
+
+    style_set! {
+        "Multiplies subtree color saturation (`1.0` unchanged, `saturate-*`)."; "assert_eq!(Style::column().saturate(1.5).saturate, 1.5);";
+        pub fn saturate(mut self, factor: f32) -> Style {
+            self.saturate = factor.max(0.0);
+            self
+        }
+    }
+
+    style_set! {
+        "Applies sepia tone (`0.0..=1.0`, `sepia-*`)."; "assert_eq!(Style::column().sepia(1.0).sepia, 1.0);";
+        pub fn sepia(mut self, amount: f32) -> Style {
+            self.sepia = amount.clamp(0.0, 1.0);
+            self
+        }
+    }
+
+    style_set! {
+        "Inverts subtree colors (`0.0..=1.0`, `invert-*`)."; "assert_eq!(Style::column().invert(1.0).invert, 1.0);";
+        pub fn invert(mut self, amount: f32) -> Style {
+            self.invert = amount.clamp(0.0, 1.0);
+            self
+        }
+    }
+
+    style_set! {
+        "Rotates subtree hues by `degrees` (`hue-rotate-*`)."; "assert_eq!(Style::column().hue_rotate(90.0).hue_rotate, 90.0);";
+        pub fn hue_rotate(mut self, degrees: f32) -> Style {
+            self.hue_rotate = degrees;
+            self
+        }
+    }
+
+    style_set! {
+        "Desaturates pixels behind the node (`0.0..=1.0`, `backdrop-grayscale-*`)."; "assert_eq!(Style::column().backdrop_grayscale(1.0).backdrop_grayscale, 1.0);";
+        pub fn backdrop_grayscale(mut self, amount: f32) -> Style {
+            self.backdrop_grayscale = amount.clamp(0.0, 1.0);
+            self
+        }
+    }
+
+    style_set! {
+        "Multiplies brightness behind the node (`backdrop-brightness-*`)."; "assert_eq!(Style::column().backdrop_brightness(1.2).backdrop_brightness, 1.2);";
+        pub fn backdrop_brightness(mut self, factor: f32) -> Style {
+            self.backdrop_brightness = factor.max(0.0);
+            self
+        }
+    }
+
+    style_set! {
+        "Multiplies contrast behind the node (`backdrop-contrast-*`)."; "assert_eq!(Style::column().backdrop_contrast(1.2).backdrop_contrast, 1.2);";
+        pub fn backdrop_contrast(mut self, factor: f32) -> Style {
+            self.backdrop_contrast = factor.max(0.0);
+            self
+        }
+    }
+
+    style_set! {
+        "Multiplies saturation behind the node (`backdrop-saturate-*`)."; "assert_eq!(Style::column().backdrop_saturate(1.5).backdrop_saturate, 1.5);";
+        pub fn backdrop_saturate(mut self, factor: f32) -> Style {
+            self.backdrop_saturate = factor.max(0.0);
+            self
+        }
+    }
+
+    style_set! {
+        "Applies sepia tone behind the node (`backdrop-sepia-*`)."; "assert_eq!(Style::column().backdrop_sepia(1.0).backdrop_sepia, 1.0);";
+        pub fn backdrop_sepia(mut self, amount: f32) -> Style {
+            self.backdrop_sepia = amount.clamp(0.0, 1.0);
+            self
+        }
+    }
+
+    style_set! {
+        "Inverts colors behind the node (`backdrop-invert-*`)."; "assert_eq!(Style::column().backdrop_invert(1.0).backdrop_invert, 1.0);";
+        pub fn backdrop_invert(mut self, amount: f32) -> Style {
+            self.backdrop_invert = amount.clamp(0.0, 1.0);
+            self
+        }
+    }
+
+    style_set! {
+        "Rotates hues behind the node by `degrees` (`backdrop-hue-rotate-*`)."; "assert_eq!(Style::column().backdrop_hue_rotate(90.0).backdrop_hue_rotate, 90.0);";
+        pub fn backdrop_hue_rotate(mut self, degrees: f32) -> Style {
+            self.backdrop_hue_rotate = degrees;
+            self
+        }
+    }
+
+    style_set! {
+        "Sets the stacking order within the same layer (`z-*`)."; "assert_eq!(Style::column().z(10).z_index, 10);";
+        pub fn z(mut self, index: i32) -> Style {
+            self.z_index = index;
+            self
+        }
+    }
+
+    style_set! {
+        "Clips horizontal overflow (`overflow-x-hidden`)."; "assert!(Style::column().overflow_x_hidden().clip_x);";
+        pub fn overflow_x_hidden(mut self) -> Style {
+            self.clip_x = true;
+            self
+        }
+    }
+
+    style_set! {
+        "Clips vertical overflow (`overflow-y-hidden`)."; "assert!(Style::column().overflow_y_hidden().clip_y);";
+        pub fn overflow_y_hidden(mut self) -> Style {
+            self.clip_y = true;
+            self
+        }
+    }
+
+    style_set! {
+        "Disables pointer events for this node and its descendants (`pointer-events-none`)."; "assert!(!Style::column().pointer_events_none().pointer_events);";
+        pub fn pointer_events_none(mut self) -> Style {
+            self.pointer_events = false;
+            self
+        }
+    }
+
+    style_set! {
+        "Re-enables pointer events for this node (`pointer-events-auto`)."; "assert!(Style::column().pointer_events_none().pointer_events_auto().pointer_events);";
+        pub fn pointer_events_auto(mut self) -> Style {
+            self.pointer_events = true;
+            self
+        }
+    }
+
+    style_set! {
+        "Sets the pointer cursor shown when hovering this container (`cursor-*`)."; "use guirs::CursorIcon;\nassert_eq!(Style::column().cursor(CursorIcon::Pointer).cursor, Some(CursorIcon::Pointer));";
+        pub fn cursor(mut self, icon: crate::input::CursorIcon) -> Style {
+            self.cursor = Some(icon);
+            self
+        }
+    }
+
+    style_set! {
+        "Centers children along both axes (`place-items-center`)."; "let s = Style::column().place_items_center();\nassert_eq!((s.main, s.cross), (guirs::Align::Center, guirs::Align::Center));";
+        pub fn place_items_center(mut self) -> Style {
+            self.main = Align::Center;
+            self.cross = Align::Center;
+            self
+        }
+    }
+
+    style_set! {
+        "Aligns children to the start along both axes (`place-items-start`)."; "let s = Style::column().place_items_start();\nassert_eq!((s.main, s.cross), (guirs::Align::Start, guirs::Align::Start));";
+        pub fn place_items_start(mut self) -> Style {
+            self.main = Align::Start;
+            self.cross = Align::Start;
+            self
+        }
+    }
+
+    style_set! {
+        "Aligns children to the end along both axes (`place-items-end`)."; "let s = Style::column().place_items_end();\nassert_eq!((s.main, s.cross), (guirs::Align::End, guirs::Align::End));";
+        pub fn place_items_end(mut self) -> Style {
+            self.main = Align::End;
+            self.cross = Align::End;
+            self
+        }
+    }
+
+    style_set! {
+        "Stretches children across the cross axis (`place-items-stretch`)."; "let s = Style::column().place_items_stretch();\nassert_eq!(s.cross, guirs::Align::Stretch);";
+        pub fn place_items_stretch(mut self) -> Style {
+            self.main = Align::Start;
+            self.cross = Align::Stretch;
+            self
+        }
+    }
+
+    style_set! {
+        "Centers this node along both axes (`place-self-center`)."; "let s = Style::column().place_self_center();\nassert_eq!((s.align_self, s.justify_self), (Some(guirs::Align::Center), Some(guirs::Align::Center)));";
+        pub fn place_self_center(mut self) -> Style {
+            self.align_self = Some(Align::Center);
+            self.justify_self = Some(Align::Center);
+            self
+        }
+    }
+
+    style_set! {
+        "Aligns this node to the start along both axes (`place-self-start`)."; "let s = Style::column().place_self_start();\nassert_eq!((s.align_self, s.justify_self), (Some(guirs::Align::Start), Some(guirs::Align::Start)));";
+        pub fn place_self_start(mut self) -> Style {
+            self.align_self = Some(Align::Start);
+            self.justify_self = Some(Align::Start);
+            self
+        }
+    }
+
+    style_set! {
+        "Aligns this node to the end along both axes (`place-self-end`)."; "let s = Style::column().place_self_end();\nassert_eq!((s.align_self, s.justify_self), (Some(guirs::Align::End), Some(guirs::Align::End)));";
+        pub fn place_self_end(mut self) -> Style {
+            self.align_self = Some(Align::End);
+            self.justify_self = Some(Align::End);
+            self
+        }
+    }
+
+    style_set! {
+        "Stretches this node along both axes (`place-self-stretch`)."; "let s = Style::column().place_self_stretch();\nassert_eq!((s.align_self, s.justify_self), (Some(guirs::Align::Stretch), Some(guirs::Align::Stretch)));";
+        pub fn place_self_stretch(mut self) -> Style {
+            self.align_self = Some(Align::Stretch);
+            self.justify_self = Some(Align::Stretch);
+            self
+        }
+    }
+
     style_set! {
         "Applies `f` when `condition` is true."; "let selected = true;\nlet style = Style::row().when(selected, |s| s.p(4));\nassert_eq!(style.padding.left, 4.0);";
         pub fn when(self, condition: bool, f: impl FnOnce(Style) -> Style) -> Style {
@@ -1454,6 +1956,12 @@ pub(crate) struct Look {
     shadow: Option<Option<BoxShadow>>,
     ring: Option<Option<(f32, Color)>>,
     opacity: Option<f32>,
+    scale_x: Option<f32>,
+    scale_y: Option<f32>,
+    rotate: Option<f32>,
+    translate: Option<(f32, f32)>,
+    skew: Option<(f32, f32)>,
+    origin: Option<(f32, f32)>,
 }
 
 impl Look {
@@ -1471,6 +1979,12 @@ impl Look {
             shadow: (shadow != base.outer_shadow()).then_some(shadow),
             ring: (changed.ring != base.ring).then_some(changed.ring),
             opacity: (changed.opacity != base.opacity).then_some(changed.opacity),
+            scale_x: (changed.scale_x != base.scale_x).then_some(changed.scale_x),
+            scale_y: (changed.scale_y != base.scale_y).then_some(changed.scale_y),
+            rotate: (changed.rotate != base.rotate).then_some(changed.rotate),
+            translate: (changed.translate != base.translate).then_some(changed.translate),
+            skew: (changed.skew != base.skew).then_some(changed.skew),
+            origin: (changed.origin != base.origin).then_some(changed.origin),
         }
     }
 
@@ -1517,6 +2031,33 @@ impl Look {
         }
         if let Some(to) = self.opacity {
             style.opacity = base.opacity + (to - base.opacity) * t;
+        }
+        if let Some(to) = self.scale_x {
+            style.scale_x = base.scale_x + (to - base.scale_x) * t;
+        }
+        if let Some(to) = self.scale_y {
+            style.scale_y = base.scale_y + (to - base.scale_y) * t;
+        }
+        if let Some(to) = self.rotate {
+            style.rotate = base.rotate + (to - base.rotate) * t;
+        }
+        if let Some(to) = self.translate {
+            style.translate = (
+                base.translate.0 + (to.0 - base.translate.0) * t,
+                base.translate.1 + (to.1 - base.translate.1) * t,
+            );
+        }
+        if let Some(to) = self.skew {
+            style.skew = (
+                base.skew.0 + (to.0 - base.skew.0) * t,
+                base.skew.1 + (to.1 - base.skew.1) * t,
+            );
+        }
+        if let Some(to) = self.origin {
+            style.origin = (
+                base.origin.0 + (to.0 - base.origin.0) * t,
+                base.origin.1 + (to.1 - base.origin.1) * t,
+            );
         }
         style
     }

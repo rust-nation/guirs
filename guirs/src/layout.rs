@@ -153,18 +153,23 @@ pub(crate) struct Node {
 
 impl Node {
     pub(crate) fn clips_x(&self) -> bool {
-        self.style.clip || matches!(self.pairs, PairLayout::List { .. })
+        self.style.clip || self.style.clip_x || matches!(self.pairs, PairLayout::List { .. })
+    }
+
+    pub(crate) fn clips_y(&self) -> bool {
+        self.style.clip || self.style.clip_y
     }
 
     /// Clips a rectangle to this node alone, before applying any ancestor clips.
     pub(crate) fn clip_rect(&self, rect: Rect) -> Rect {
-        if self.style.clip {
-            rect.intersect(self.rect)
-        } else if self.clips_x() {
-            rect.intersect(Rect::new(self.rect.x, rect.y, self.rect.w, rect.h))
-        } else {
-            rect
+        let mut out = rect;
+        if self.clips_x() {
+            out = out.intersect(Rect::new(self.rect.x, out.y, self.rect.w, out.h));
         }
+        if self.clips_y() {
+            out = out.intersect(Rect::new(out.x, self.rect.y, out.w, self.rect.h));
+        }
+        out
     }
 
     /// Where its content draws when it draws in `rect`: `rect` without its padding.

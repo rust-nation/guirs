@@ -17,6 +17,13 @@ enum Mode {
     Overlay(OverlayPlace),
 }
 
+#[derive(Debug, Clone, Copy)]
+enum AnimPreset {
+    Pulse,
+    Bounce,
+    Ping,
+}
+
 documented! {
     "A container being declared: chain style methods, then call [`children`](Container::children).\n\nDropped without `children`, it is placed empty."; "ui.row().w_fill().px(16).py(8).gap(8).children(|ui| {\n    ui.heading(\"Files\");\n    ui.spacer();\n    ui.button(\"New\").primary();\n});";
     pub struct Container<'u, 'a> {
@@ -43,6 +50,8 @@ documented! {
         tracks: Option<(Vec<TrackSizing>, Vec<TrackSizing>)>,
         /// Rows of an explicit grid spanned by the container, 1 by default.
         row_span: u32,
+        /// Built-in looping keyframe animation preset (`animate-*`).
+        anim_preset: Option<AnimPreset>,
     }
 }
 
@@ -107,6 +116,7 @@ impl<'u, 'a> Container<'u, 'a> {
             placed: false,
             tracks: None,
             row_span: 1,
+            anim_preset: None,
         }
     }
 
@@ -206,6 +216,70 @@ impl<'u, 'a> Container<'u, 'a> {
         box_shadow(shadow: BoxShadow) => ".box_shadow(guirs::BoxShadow::new(8, guirs::Color::hex(0x000000).alpha(0.1)).offset(4, 2))";
         ring(width: impl Length, color: Color) => ".ring(3, guirs::Color::hex(0x2563eb).alpha(0.3))";
         opacity(opacity: f32) => ".opacity(0.5)";
+        scale(factor: f32) => ".scale(0.95)";
+        scale_x(factor: f32) => ".scale_x(1.1)";
+        scale_y(factor: f32) => ".scale_y(0.9)";
+        rotate(degrees: f32) => ".rotate(45.0)";
+        translate(x: f32, y: f32) => ".translate(12.0, -4.0)";
+        translate_x(x: f32) => ".translate_x(8.0)";
+        translate_y(y: f32) => ".translate_y(8.0)";
+        skew_x(degrees: f32) => ".skew_x(6.0)";
+        skew_y(degrees: f32) => ".skew_y(6.0)";
+        origin(x: f32, y: f32) => ".origin(0.0, 0.0)";
+        invisible() => ".invisible()";
+        visible() => ".visible()";
+        shadow_none() => ".shadow_none()";
+        blur(px: f32) => ".blur(4.0)";
+        backdrop_blur(px: f32) => ".backdrop_blur(8.0)";
+        grayscale(amount: f32) => ".grayscale(1.0)";
+        brightness(factor: f32) => ".brightness(1.2)";
+        contrast(factor: f32) => ".contrast(1.2)";
+        saturate(factor: f32) => ".saturate(1.5)";
+        sepia(amount: f32) => ".sepia(1.0)";
+        invert(amount: f32) => ".invert(1.0)";
+        hue_rotate(degrees: f32) => ".hue_rotate(90.0)";
+        backdrop_grayscale(amount: f32) => ".backdrop_grayscale(1.0)";
+        backdrop_brightness(factor: f32) => ".backdrop_brightness(1.2)";
+        backdrop_contrast(factor: f32) => ".backdrop_contrast(1.2)";
+        backdrop_saturate(factor: f32) => ".backdrop_saturate(1.5)";
+        backdrop_sepia(amount: f32) => ".backdrop_sepia(1.0)";
+        backdrop_invert(amount: f32) => ".backdrop_invert(1.0)";
+        backdrop_hue_rotate(degrees: f32) => ".backdrop_hue_rotate(90.0)";
+        z(index: i32) => ".z(10)";
+        overflow_x_hidden() => ".overflow_x_hidden()";
+        overflow_y_hidden() => ".overflow_y_hidden()";
+        pointer_events_none() => ".pointer_events_none()";
+        pointer_events_auto() => ".pointer_events_auto()";
+        cursor(icon: crate::input::CursorIcon) => ".cursor(guirs::CursorIcon::Pointer)";
+        place_items_center() => ".place_items_center()";
+        place_items_start() => ".place_items_start()";
+        place_items_end() => ".place_items_end()";
+        place_items_stretch() => ".place_items_stretch()";
+        place_self_center() => ".place_self_center()";
+        place_self_start() => ".place_self_start()";
+        place_self_end() => ".place_self_end()";
+        place_self_stretch() => ".place_self_stretch()";
+    }
+
+    /// Smoothly pulses opacity between `0.5` and `1.0` (`animate-pulse`).
+    #[must_use]
+    pub fn animate_pulse(mut self) -> Self {
+        self.anim_preset = Some(AnimPreset::Pulse);
+        self
+    }
+
+    /// Smoothly bounces vertically (`animate-bounce`).
+    #[must_use]
+    pub fn animate_bounce(mut self) -> Self {
+        self.anim_preset = Some(AnimPreset::Bounce);
+        self
+    }
+
+    /// Expands and fades out repeatedly (`animate-ping`).
+    #[must_use]
+    pub fn animate_ping(mut self) -> Self {
+        self.anim_preset = Some(AnimPreset::Ping);
+        self
     }
 
     /// Replaces the whole style. Later methods adjust it.
@@ -229,6 +303,48 @@ impl<'u, 'a> Container<'u, 'a> {
         self
     }
 
+    self_method! { (self); doc "Fills remaining space along both axes (`flex-1`)."; ex "ui.row().flex_1().children(|ui| { ui.text(\"Flexible\"); });";
+        flex_1() {
+            self.fill()
+        }
+    }
+
+    self_method! { (self); doc "Raises layout priority so this node resists shrinking (`shrink-0`)."; ex "ui.row().shrink_0().children(|ui| { ui.text(\"Fixed\"); });";
+        shrink_0() {
+            self.layout_priority(100.0)
+        }
+    }
+
+    self_method! { (self); doc "Alias for [`w_fill`](Self::w_fill) (`w-full`)."; ex "ui.row().w_full().children(|ui| { ui.text(\"Full width\"); });";
+        w_full() {
+            self.w_fill()
+        }
+    }
+
+    self_method! { (self); doc "Alias for [`h_fill`](Self::h_fill) (`h-full`)."; ex "ui.column().h_full().children(|ui| { ui.text(\"Full height\"); });";
+        h_full() {
+            self.h_fill()
+        }
+    }
+
+    self_method! { (self); doc "Zero minimum width (`min-w-0`), allowing shrinking inside flex rows."; ex "ui.row().min_w_0().children(|ui| { ui.text(\"Shrinkable\"); });";
+        min_w_0() {
+            self.min_w(0)
+        }
+    }
+
+    self_method! { (self); doc "Zero minimum height (`min-h-0`), allowing shrinking inside flex columns."; ex "ui.column().min_h_0().children(|ui| { ui.text(\"Shrinkable\"); });";
+        min_h_0() {
+            self.min_h(0)
+        }
+    }
+
+    self_method! { (self); doc "Removes corner rounding (`rounded-none`)."; ex "ui.row().p(8).bg_muted().rounded_none().children(|ui| {\n    ui.text(\"Sharp\");\n});";
+        rounded_none() {
+            self.rounded(0)
+        }
+    }
+
     self_method! { (self); doc "The theme's [`radius_sm`](crate::Theme::radius_sm)."; ex "ui.row().px(6).bg_muted().rounded_sm().children(|ui| {\n    ui.text(\"Tag\").text_sm();\n});";
         rounded_sm() {
             let r = self.ui.ctx.theme.radius_sm;
@@ -246,6 +362,13 @@ impl<'u, 'a> Container<'u, 'a> {
     self_method! { (self); doc "The theme's [`radius_lg`](crate::Theme::radius_lg)."; ex "ui.column().p(16).bg_muted().rounded_lg().children(|ui| {\n    ui.text(\"A panel\");\n});";
         rounded_lg() {
             let r = self.ui.ctx.theme.radius_lg;
+            self.rounded(r)
+        }
+    }
+
+    self_method! { (self); doc "Extra-large rounded corners (`rounded-xl`)."; ex "ui.column().p(16).bg_muted().rounded_xl().children(|ui| {\n    ui.text(\"Rounded card\");\n});";
+        rounded_xl() {
+            let r = self.ui.ctx.theme.radius_lg + 4.0;
             self.rounded(r)
         }
     }
@@ -330,6 +453,13 @@ impl<'u, 'a> Container<'u, 'a> {
         shadow_lg() {
             let c = self.ui.ctx.theme.shadow;
             self.shadow(16, 4, c)
+        }
+    }
+
+    self_method! { (self); doc "An extra-large theme-colored shadow (`shadow-xl`)."; ex "ui.column().p(16).bg_surface().rounded_xl().shadow_xl().children(|ui| {\n    ui.text(\"Elevated\");\n});";
+        shadow_xl() {
+            let c = self.ui.ctx.theme.shadow;
+            self.shadow(24, 6, c)
         }
     }
 
@@ -639,6 +769,29 @@ impl<'u, 'a> Container<'u, 'a> {
     /// The container takes the pointer if `respond` or it has an interaction look.
     fn place<R>(&mut self, f: impl FnOnce(&mut Ui<'a>) -> R, respond: bool) -> (R, Response) {
         self.placed = true;
+        if let Some(preset) = self.anim_preset
+            && self.ui.ctx.theme.motion > 0.0
+        {
+            let t = self.ui.elapsed().as_secs_f32();
+            self.ui.request_repaint();
+            match preset {
+                AnimPreset::Pulse => {
+                    let phase = (t * std::f32::consts::PI).cos();
+                    self.style.opacity *= 0.75 + 0.25 * phase;
+                }
+                AnimPreset::Bounce => {
+                    let s = (t * std::f32::consts::PI).sin();
+                    self.style.translate.1 -= 8.0 * s * s;
+                }
+                AnimPreset::Ping => {
+                    let p = t.rem_euclid(1.0);
+                    let scale = 1.0 + 0.8 * p;
+                    self.style.scale_x *= scale;
+                    self.style.scale_y *= scale;
+                    self.style.opacity *= 0.75 * (1.0 - p);
+                }
+            }
+        }
         let ui = &mut *self.ui;
         let disabled = ui.disabled;
         let outer = (
@@ -668,12 +821,19 @@ impl<'u, 'a> Container<'u, 'a> {
                     ui.ctx.tree.grid_tracks(node, columns, rows);
                 }
                 let (widgets, focusables) = (ui.ctx.widgets.len(), ui.ctx.focusables.len());
-                let interactive = respond || states || self.drag_window;
+                let hover_cursor = self.style.cursor;
+                let interactive = respond || states || self.drag_window || hover_cursor.is_some();
                 if interactive && !disabled {
                     ui.ctx.widgets.push((id, node));
                 }
                 let result = ui.nested(id, f);
                 ui.ctx.tree.close();
+                if let Some(icon) = hover_cursor
+                    && !disabled
+                    && ui.within(id, widgets, ui.ctx.hovered())
+                {
+                    ui.set_cursor(icon);
+                }
                 if self.drag_window && !disabled {
                     let ctx = &mut *ui.ctx;
                     let inside = ctx.widgets[widgets + 1..].iter().map(|&(w, _)| w);

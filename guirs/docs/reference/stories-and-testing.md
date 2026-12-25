@@ -1,10 +1,10 @@
-# Examples and testing
+# Stories and testing
 
 English
 
-Reference for how GUIRS is exercised: the runnable examples in
-`guirs/examples/`, the integration test suite in `guirs/tests/`, and the
-doctest harness in `guirs/src/doctest.rs` that keeps the code in the
+Reference for how GUIRS is exercised: the runnable stories and Storybook
+workshop in `guirs/stories/`, the integration test suite in `guirs/tests/`, and
+the doctest harness in `guirs/src/doctest.rs` that keeps the code in the
 documentation honest. The source files themselves are the authority; this page
 catalogs what each one is for.
 
@@ -12,7 +12,7 @@ catalogs what each one is for.
 
 GUIRS is exercised at three levels, each answering a different question:
 
-- **Examples** (`guirs/examples/`) answer *what the library feels like to
+- **Stories** (`guirs/stories/`) answer *what the library feels like to
   build with*. Each is a complete program runnable with
   `cargo run -p guirs --example <name>` (some need features, noted below).
 - **Integration tests** (`guirs/tests/`) answer *does the library behave as
@@ -26,15 +26,16 @@ The three levels share one rule: nothing in this crate is demonstrated or
 tested against a mock. Examples use the same public API as applications;
 tests run real frames; doctests run real frames too.
 
-## Examples
+## Stories
 
-The crate ships twelve example programs. Shared building blocks live in
-`guirs/examples/common/` (catalog, gallery, icons, picture modules), and the
-Fluent translation files for the i18n example live in
-`guirs/examples/locales/`.
+The crate ships thirteen story programs. Shared building blocks live in
+`guirs/stories/common/` (catalog, gallery, icons, picture modules), and the
+Fluent translation files for the i18n story live in
+`guirs/stories/locales/`.
 
-| Example | Demonstrates |
+| Story | Demonstrates |
 | --- | --- |
+| `storybook.rs` | Interactive Storybook workshop with 42 stories, live controls, actions log, docs/code snippets, viewport presets, and theme switching (`stories/storybook/stories.rs`). |
 | `hello.rs` | Basic widgets: a counter, a checkbox, text entry and a send button in a minimal `App`. |
 | `catalog.rs` | The widget catalog, one widget per row, with tags and search (`common/catalog.rs` holds the shared UI). |
 | `gallery.rs` | The widget gallery composed in a single window: templates, zones and a masonry layout (`common/gallery.rs`). |

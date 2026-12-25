@@ -198,6 +198,69 @@ impl Frame<'_> {
         }
     }
 
+    /// Blends `capture` with a 2D affine transform (scale → skew → rotate clockwise → translate)
+    /// about `origin` (normalized `(ox, oy)` in `0.0..=1.0`), at `opacity` (0–1).
+    ///
+    /// `translate` is in logical pixels; `skew_deg` and `angle_deg` are in degrees.
+    /// Does nothing after the scale factor changed.
+    #[allow(clippy::too_many_arguments)]
+    pub fn blend_transformed(
+        &mut self,
+        capture: &Capture,
+        opacity: f32,
+        translate: (f32, f32),
+        scale: (f32, f32),
+        skew_deg: (f32, f32),
+        angle_deg: f32,
+        origin: (f32, f32),
+    ) {
+        if capture.scale == self.scale {
+            self.settle(capture.area);
+            (self.canvas).blend_transformed(
+                capture.area,
+                &capture.px,
+                opacity,
+                (translate.0 * self.scale, translate.1 * self.scale),
+                scale,
+                (skew_deg.0.to_radians(), skew_deg.1.to_radians()),
+                angle_deg.to_radians(),
+                origin,
+            );
+        }
+    }
+
+    /// Applies CPU filters directly over `rect`:
+    /// `blur_px` (logical px), `grayscale` (`0..=1`), `brightness`/`contrast`/`saturate` (`1.0`
+    /// unchanged), `sepia` (`0..=1`), `invert` (`0..=1`), and `hue_rotate_deg` (degrees).
+    #[allow(clippy::too_many_arguments)]
+    pub fn filter_rect(
+        &mut self,
+        rect: Rect,
+        blur_px: f32,
+        grayscale: f32,
+        brightness: f32,
+        contrast: f32,
+        saturate: f32,
+        sepia: f32,
+        invert: f32,
+        hue_rotate_deg: f32,
+    ) {
+        let area = rect.to_pixels(self.scale);
+        let radius = (blur_px.max(0.0) * self.scale).round() as u32;
+        self.settle(area);
+        self.canvas.apply_filters(
+            area,
+            radius,
+            grayscale,
+            brightness,
+            contrast,
+            saturate,
+            sepia,
+            invert,
+            hue_rotate_deg,
+        );
+    }
+
     /// Fills `rect` with a checkerboard of `cell`-sized squares (logical pixels), `first` at the
     /// top left and `second` beside it, within `clip`; the backdrop of transparent images.
     ///

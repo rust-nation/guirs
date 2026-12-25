@@ -2,7 +2,7 @@
 //! with Gradle, `ios/` with Xcode. Empty on other platforms.
 #![cfg(any(target_os = "android", target_os = "ios"))]
 
-#[path = "../../guirs/examples/common/gallery.rs"]
+#[path = "../../guirs/stories/common/gallery.rs"]
 mod gallery;
 
 use guirs::Options;

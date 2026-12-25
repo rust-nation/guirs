@@ -48,4 +48,4 @@ Browse the icons at [guirs.io/icons](https://guirs.io/icons/).
 
 ## License
 
-Licensed under the [Apache License 2.0](https://github.com/DEEIX-AI/guirs/blob/main/LICENSE).
+Licensed under the [MIT License](https://github.com/DEEIX-AI/guirs/blob/main/LICENSE).

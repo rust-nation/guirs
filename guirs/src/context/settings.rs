@@ -44,7 +44,11 @@ impl Context {
     }
 
     fenced! {
-        "Sets the text the framework shows by itself. See [`Locale`]."; "use guirs::{Context, Locale, Theme};\n\nlet mut ctx = Context::new(Theme::light());\nctx.set_locale(Locale::zh_cn());\nassert_eq!(ctx.locale().cancel, \"取消\");";
+        "Sets the text the framework shows by itself. See [`Locale`]."; "use guirs::{Context, Locale, Theme};
+
+let mut ctx = Context::new(Theme::light());
+ctx.set_locale(Locale::en());
+assert_eq!(ctx.locale().cancel, \"Cancel\");";
         pub fn set_locale(&mut self, locale: Locale) {
             self.settle |= locale != self.locale;
             self.locale = locale;

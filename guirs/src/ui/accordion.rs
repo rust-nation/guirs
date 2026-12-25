@@ -11,7 +11,7 @@ use crate::input::{Key, KeySet};
 use crate::style::{Edges, ITEM_PADDING, Style};
 
 documented! {
-    "An accordion being declared; created by [`Ui::accordion`]."; "ui.accordion().children(|a| {\n    a.item(\"Is it free?\").children(|ui| {\n        ui.text(\"Yes, under the Apache 2.0 license.\");\n    });\n    a.item(\"Which platforms?\").children(|ui| {\n        ui.text(\"macOS, Windows and Linux.\");\n    });\n});";
+    "An accordion being declared; created by [`Ui::accordion`]."; "ui.accordion().children(|a| {\n    a.item(\"Is it free?\").children(|ui| {\n        ui.text(\"Yes, under the MIT license.\");\n    });\n    a.item(\"Which platforms?\").children(|ui| {\n        ui.text(\"macOS, Windows and Linux.\");\n    });\n});";
     #[must_use = "an accordion is declared by `children`"]
     pub struct Accordion<'u, 'a> {
         ui: &'u mut Ui<'a>,
@@ -212,16 +212,14 @@ impl<'a> AccordionItem<'_, 'a> {
                     false => *self.open = open.then_some(index),
                 }
             }
-            let turn = match open {
-                true => ui.anim_slower(&mut c, 1.0, REVEAL),
-                false => ui.anim_slower(&mut c, 0.0, REVEAL),
-            };
+            let target = if open { 1.0 } else { 0.0 };
+            let motion = crate::motion::Motion::new(theme.motion * REVEAL).tailwind_ease_in_out();
+            let turn = ui.anim_motion(&mut c, target, motion);
             let hovered = c.response.hovered;
             let hover = ui.anim(&mut c, if hovered { 1.0 } else { 0.0 });
             if index > 0 {
                 ui.separator();
             }
-            ui.open(Style::column().w_fill(), Content::Box);
             let ring = c.ring;
             ui.restyle(
                 &c,
@@ -241,7 +239,6 @@ impl<'a> AccordionItem<'_, 'a> {
             ui.end(c, |a| {
                 (a.label, a.expanded) = (self.title, Some(expanded));
             });
-            ui.ctx.tree.close();
             let body = Style::column().w_fill().gap(theme.spacing).padding(Edges {
                 left: ITEM_PADDING,
                 right: ITEM_PADDING,

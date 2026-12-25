@@ -51,6 +51,15 @@ const INSETS_POLL: Duration = Duration::from_millis(250);
 #[cfg(target_os = "android")]
 const INSETS_SETTLE: Duration = Duration::from_secs(1);
 
+fn apply_cursor(window: &winit::window::Window, cursor: CursorIcon) {
+    if cursor == CursorIcon::None {
+        window.set_cursor_visible(false);
+    } else {
+        window.set_cursor_visible(true);
+        window.set_cursor(winit_cursor(cursor));
+    }
+}
+
 fn winit_cursor(cursor: CursorIcon) -> winit::window::CursorIcon {
     use winit::window::CursorIcon as W;
     match cursor {
@@ -79,6 +88,16 @@ fn winit_cursor(cursor: CursorIcon) -> winit::window::CursorIcon {
         CursorIcon::ZoomIn => W::ZoomIn,
         CursorIcon::ZoomOut => W::ZoomOut,
         CursorIcon::NotAllowed => W::NotAllowed,
+        CursorIcon::NoDrop => W::NoDrop,
+        CursorIcon::None => W::Default,
+        CursorIcon::ResizeN => W::NResize,
+        CursorIcon::ResizeE => W::EResize,
+        CursorIcon::ResizeS => W::SResize,
+        CursorIcon::ResizeW => W::WResize,
+        CursorIcon::ResizeNe => W::NeResize,
+        CursorIcon::ResizeNw => W::NwResize,
+        CursorIcon::ResizeSe => W::SeResize,
+        CursorIcon::ResizeSw => W::SwResize,
     }
 }
 
@@ -609,7 +628,7 @@ impl View {
         }
         if output.cursor != self.cursor {
             if self.edge.is_none() {
-                window.set_cursor(winit_cursor(output.cursor));
+                apply_cursor(&window, output.cursor);
             }
             self.cursor = output.cursor;
             if trace {
@@ -910,8 +929,11 @@ impl View {
         if edge != self.edge {
             self.edge = edge;
             match edge {
-                Some(edge) => window.set_cursor(winit::window::CursorIcon::from(edge)),
-                None => window.set_cursor(winit_cursor(self.cursor)),
+                Some(edge) => {
+                    window.set_cursor_visible(true);
+                    window.set_cursor(winit::window::CursorIcon::from(edge));
+                }
+                None => apply_cursor(&window, self.cursor),
             }
         }
         if edge.is_some() && self.ctx.input.pointer.take().is_some() && self.ctx.hover_changed() {

@@ -512,8 +512,6 @@ The struct is `#[non_exhaustive]`; new fields may be added. Constructors:
 ```rust
 impl Locale {
     pub const fn en() -> Locale;      // default
-    pub const fn zh_cn() -> Locale;
-    pub const fn zh_tw() -> Locale;
     pub const fn ja() -> Locale;
     pub const fn ko() -> Locale;
     pub fn for_language(tag: &str) -> Option<Locale>;
@@ -524,9 +522,7 @@ impl Default for Locale { ... }       // Locale::en()
 pub fn preferred_languages() -> Vec<String>;
 ```
 
-- `for_language` matches a tag such as `"en-US"`, `"zh-Hans-CN"` or `"ja"`.
-  Chinese tags with `Hant`, `TW`, `HK` or `MO` get Traditional Chinese, other
-  Chinese tags Simplified. Case is ignored and `_` separates as `-` does.
+- `for_language` matches a tag such as `"en-US"` or `"ja"`.
 - `system` returns the built-in locale for the first preferred language that
   has one, or English.
 - `preferred_languages` returns the user's preferred language tags,

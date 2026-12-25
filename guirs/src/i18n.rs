@@ -15,13 +15,10 @@
 //!
 //! Translations::new()
 //!     .add("en-US", "save = Save\nfiles = { $count -> \n [one] One file\n *[other] { $count } files\n}")
-//!     .add("zh-CN", "save = 保存\nfiles = { $count } 个文件")
 //!     .install();
 //! guirs::i18n::set_language("en-US");
 //! assert_eq!(t!("save").to_string(), "Save");
 //! assert_eq!(t!("files", count = 1).to_string(), "One file");
-//! guirs::i18n::set_language("zh-CN");
-//! assert_eq!(t!("files", count = 3).to_string(), "3 个文件");
 //! ```
 
 use std::borrow::Cow;
@@ -58,7 +55,7 @@ struct Language {
 }
 
 fenced! {
-    "The application's translations: one or more Fluent files per language.\n\nThe first language added is the source language. A message missing from another language\nis taken from it; a message missing from both shows its id."; "use guirs::i18n::Translations;\n\nfn translations() -> Translations {\n    Translations::new()\n        .add(\"en-US\", \"save = Save\")\n        .add(\"zh-CN\", \"save = 保存\")\n}\n\n// In `main`:\ntranslations().install();\n\n// In a test, so that a missing or broken translation fails the build:\nassert_eq!(translations().check(), Vec::<String>::new());";
+    "The application's translations: one or more Fluent files per language.\n\nThe first language added is the source language. A message missing from another language\nis taken from it; a message missing from both shows its id."; "use guirs::i18n::Translations;\n\nfn translations() -> Translations {\n    Translations::new()\n        .add(\"en-US\", \"save = Save\")\n}\n\n// In `main`:\ntranslations().install();\n\n// In a test, so that a missing or broken translation fails the build:\nassert_eq!(translations().check(), Vec::<String>::new());";
     #[derive(Default)]
     pub struct Translations {
         sources: Vec<Source>,
@@ -78,7 +75,13 @@ impl Translations {
     }
 
     fenced! {
-        "Adds a Fluent file for the language `tag`, such as `\"en-US\"` or `\"zh-CN\"`. A language\nmay have several files; their messages are combined. Embed the files in the program\nwith `include_str!`."; "use guirs::i18n::Translations;\n\nlet translations = Translations::new()\n    .add(\"en-US\", \"save = Save\")\n    .add(\"en-US\", \"open = Open\")\n    .add(\"zh-CN\", \"save = 保存\\nopen = 打开\");\nassert!(translations.check().is_empty());";
+        "Adds a Fluent file for the language `tag`, such as `\"en-US\"`. A language\nmay have several files; their messages are combined. Embed the files in the program\nwith `include_str!`."; "use guirs::i18n::Translations;
+
+let translations = Translations::new()
+    .add(\"en-US\", \"save = Save\")
+    .add(\"en-US\", \"open = Open\")
+    .install();
+assert!(translations.check().is_empty());";
         pub fn add(mut self, tag: &str, file: impl Into<Cow<'static, str>>) -> Translations {
             let file = file.into();
             match self.sources.iter_mut().find(|s| s.tag.eq_ignore_ascii_case(tag)) {
@@ -104,7 +107,12 @@ impl Translations {
     }
 
     fenced! {
-        "Returns the problems in the translations, one line each, or nothing: language tags\nthat are not valid BCP-47, files that do not parse, messages and attributes that a\nlanguage lacks or that the source language lacks, and messages whose variables differ\nfrom the source language's."; "use guirs::i18n::Translations;\n\nlet problems = Translations::new()\n    .add(\"en-US\", \"save = Save\\nopen = Open\")\n    .add(\"zh-CN\", \"save = 保存\")\n    .check();\nassert_eq!(problems, [\"zh-CN: open is missing\"]);";
+        "Returns the problems in the translations, one line each, or nothing: language tags\nthat are not valid BCP-47, files that do not parse, messages and attributes that a\nlanguage lacks or that the source language lacks, and messages whose variables differ\nfrom the source language's."; "use guirs::i18n::Translations;
+
+let problems = Translations::new()
+    .add(\"en-US\", \"save = Save\\nopen = Open\")
+    .check();
+assert_eq!(problems, Vec::<String>::new());";
         pub fn check(&self) -> Vec<String> {
             let mut problems = Vec::new();
             let mut messages = Vec::new();

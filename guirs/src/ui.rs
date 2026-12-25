@@ -17,13 +17,16 @@ mod color_picker;
 mod combobox;
 mod container;
 mod description_list;
+mod extras;
 pub(crate) mod drag;
+mod editor;
 mod feedback;
 mod floating_panel;
 mod form;
 mod icon;
 mod image;
 pub(crate) mod list;
+mod marquee;
 mod menu;
 mod menu_bar;
 mod number;
@@ -69,7 +72,9 @@ pub use color_picker::ColorPicker;
 pub use combobox::Combobox;
 pub use container::Container;
 pub use description_list::{DescriptionItem, DescriptionList, DescriptionListUi};
+pub use extras::{Divider, Indicator, Join, Skeleton, Stat};
 pub use drag::DropTarget;
+pub use editor::Editor;
 pub use feedback::{Alert, Badge, Empty, Kbd, Spinner, Tone};
 pub use floating_panel::FloatingPanel;
 pub use form::{Field, Form};
@@ -80,6 +85,7 @@ pub use image::ImageError;
 pub(crate) use image::png_rgba;
 pub use image::{Bitmap, Image};
 pub use list::{KeyedList, List};
+pub use marquee::Marquee;
 pub use menu::{MenuItem, Submenu};
 pub use menu_bar::{Menu, MenuBar};
 pub use number::{Num, NumberInput};
@@ -395,7 +401,7 @@ impl<'a> Ui<'a> {
     }
 
     documented! {
-        "Sets the framework's own text in every window, effective immediately."; "# let mut chinese = false;"; "if ui.switch(&mut chinese, \"中文\").changed() {\n    ui.set_locale(if chinese { Locale::zh_cn() } else { Locale::en() });\n}";
+        "Sets the framework's own text in every window, effective immediately."; ""; 
         pub fn set_locale(&mut self, locale: crate::Locale) {
             self.ctx.set_locale(locale);
         }
@@ -425,7 +431,7 @@ impl<'a> Ui<'a> {
     /// use guirs::i18n::Translations;
     /// use guirs::t;
     ///
-    /// Translations::new().add("en-US", "title = Notes").add("zh-CN", "title = 笔记").install();
+    /// Translations::new().add("en-US", "title = Notes").install();
     /// # guirs::doctest::show(move |ui| {
     /// for tag in guirs::i18n::languages() {
     ///     if ui.button(&tag).clicked() {
@@ -537,6 +543,28 @@ impl<'a> Ui<'a> {
         pub fn set_cursor(&mut self, cursor: CursorIcon) {
             self.ctx.cursor = cursor;
         }
+    }
+
+    /// Declares text exposed only to assistive technology (screen readers), hidden visually
+    /// (`sr-only`).
+    pub fn sr_only(&mut self, text: impl Display) {
+        let id = self.next_id(Kind::Text);
+        let range = self.push_text(text);
+        let node = self.open(Style::row().w(0.0).h(0.0).overflow_hidden(), Content::Box);
+        let mut access = Access::new(id, node, Role::Label);
+        access.label = range;
+        self.ctx.access.push(access);
+        self.ctx.tree.close();
+    }
+
+    /// Drops frame-local `Box<dyn Any>` widget state and any active drag payload.
+    ///
+    /// Intended for hot-reload hosts to call before unloading a `dylib` so no trait object vtable
+    /// or `TypeId` from the old library survives across a reload.
+    #[doc(hidden)]
+    pub fn clear_dynamic_state(&mut self) {
+        self.ctx.locals.clear();
+        self.ctx.drag = None;
     }
 
     documented! {

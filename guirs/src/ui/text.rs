@@ -49,6 +49,15 @@ impl Decorations {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum TextTransform {
+    #[default]
+    None,
+    Uppercase,
+    Lowercase,
+    Capitalize,
+}
+
 documented! {
     "A piece of text, declared with [`Ui::text`], [`Ui::heading`] or [`Ui::title`]."; "let danger = ui.theme().danger;\nui.text(\"Insufficient balance\").font_bold().text_color(danger);\nui.text(\"Order 20261118\").mono().selectable();\nui.text(\"Shortened when it does not fit on one line\").truncate().muted();";
     #[derive(Debug)]
@@ -57,6 +66,7 @@ documented! {
         spec: TextSpec,
         heading: bool,
         selectable: bool,
+        transform: TextTransform,
     }
 }
 
@@ -101,6 +111,7 @@ impl<'a> Ui<'a> {
             spec,
             heading: false,
             selectable: false,
+            transform: TextTransform::None,
         };
         Element::new(self, text)
     }
@@ -190,6 +201,24 @@ impl Element<'_, '_, Text> {
         }
     }
 
+    self_method! { (self); doc "Converts the text to uppercase (`uppercase`)."; ex "ui.text(\"status\").uppercase();";
+        uppercase() {
+            self.with(|t| t.transform = TextTransform::Uppercase)
+        }
+    }
+
+    self_method! { (self); doc "Converts the text to lowercase (`lowercase`)."; ex "ui.text(\"STATUS\").lowercase();";
+        lowercase() {
+            self.with(|t| t.transform = TextTransform::Lowercase)
+        }
+    }
+
+    self_method! { (self); doc "Capitalizes the first letter of each word (`capitalize`)."; ex "ui.text(\"hello world\").capitalize();";
+        capitalize() {
+            self.with(|t| t.transform = TextTransform::Capitalize)
+        }
+    }
+
     self_method! { (self); doc "The height of each line in logical pixels, with the glyphs centered in it. One line is\nthis tall, and wrapped text this many times its number of lines.\n\nWithout it, a line is as tall as the font and wrapped lines leave room between them."; ex "ui.text(\"A paragraph whose lines are 20 pixels apart.\").line_height(20);";
         line_height(height: impl Length) {
             let height = height.px() * self.ui.ctx.theme.text_scale;
@@ -201,6 +230,60 @@ impl Element<'_, '_, Text> {
         letter_spacing(spacing: impl Length) {
             let spacing = spacing.px() * self.ui.ctx.theme.text_scale;
             self.with(|text| text.spec.font = text.spec.font.letter_spacing(spacing))
+        }
+    }
+
+    self_method! { (self); doc "Tight letter spacing (`tracking-tight`)."; ex "ui.heading(\"Title\").tracking_tight();";
+        tracking_tight() {
+            self.letter_spacing(-0.4)
+        }
+    }
+
+    self_method! { (self); doc "Normal letter spacing (`tracking-normal`)."; ex "ui.text(\"Body\").tracking_normal();";
+        tracking_normal() {
+            self.letter_spacing(0.0)
+        }
+    }
+
+    self_method! { (self); doc "Wide letter spacing (`tracking-wide`)."; ex "ui.text(\"STATUS\").tracking_wide();";
+        tracking_wide() {
+            self.letter_spacing(0.4)
+        }
+    }
+
+    self_method! { (self); doc "Wider letter spacing (`tracking-wider`)."; ex "ui.text(\"LABEL\").tracking_wider();";
+        tracking_wider() {
+            self.letter_spacing(0.8)
+        }
+    }
+
+    self_method! { (self); doc "Widest letter spacing (`tracking-widest`)."; ex "ui.text(\"CODE\").tracking_widest();";
+        tracking_widest() {
+            self.letter_spacing(1.6)
+        }
+    }
+
+    self_method! { (self); doc "Line height equal to the font size (`leading-none`)."; ex "ui.text(\"Compact\").leading_none();";
+        leading_none() {
+            self.with(|t| t.spec.line_height = Some(t.spec.font.size))
+        }
+    }
+
+    self_method! { (self); doc "Tight line height (1.25× font size, `leading-tight`)."; ex "ui.text(\"Heading\").leading_tight();";
+        leading_tight() {
+            self.with(|t| t.spec.line_height = Some(t.spec.font.size * 1.25))
+        }
+    }
+
+    self_method! { (self); doc "Normal line height (1.5× font size, `leading-normal`)."; ex "ui.text(\"Paragraph\").leading_normal();";
+        leading_normal() {
+            self.with(|t| t.spec.line_height = Some(t.spec.font.size * 1.5))
+        }
+    }
+
+    self_method! { (self); doc "Relaxed line height (1.625× font size, `leading-relaxed`)."; ex "ui.text(\"Article\").leading_relaxed();";
+        leading_relaxed() {
+            self.with(|t| t.spec.line_height = Some(t.spec.font.size * 1.625))
         }
     }
 
@@ -414,8 +497,40 @@ impl Element<'_, '_, Text> {
 }
 
 impl Widget for Text {
-    fn show(self, ui: &mut Ui<'_>) -> Response {
-        let text = self.spec.text.clone();
+    fn show(mut self, ui: &mut Ui<'_>) -> Response {
+        let text = match self.transform {
+            TextTransform::None => self.spec.text.clone(),
+            TextTransform::Uppercase => {
+                let src = &ui.ctx.strings[self.spec.text.start as usize..self.spec.text.end as usize];
+                let out = src.to_uppercase();
+                ui.push_text(out)
+            }
+            TextTransform::Lowercase => {
+                let src = &ui.ctx.strings[self.spec.text.start as usize..self.spec.text.end as usize];
+                let out = src.to_lowercase();
+                ui.push_text(out)
+            }
+            TextTransform::Capitalize => {
+                let src = &ui.ctx.strings[self.spec.text.start as usize..self.spec.text.end as usize];
+                let mut out = String::with_capacity(src.len());
+                let mut start_word = true;
+                for ch in src.chars() {
+                    if ch.is_whitespace() {
+                        start_word = true;
+                        out.push(ch);
+                    } else if start_word {
+                        for uc in ch.to_uppercase() {
+                            out.push(uc);
+                        }
+                        start_word = false;
+                    } else {
+                        out.push(ch);
+                    }
+                }
+                ui.push_text(out)
+            }
+        };
+        self.spec.text = text.clone();
         let response = ui.respond(self.id);
         let node = ui.text_node(self.spec);
         if self.selectable {

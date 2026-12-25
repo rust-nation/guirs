@@ -1,6 +1,6 @@
 # Trademarks
 
-The Apache License 2.0 covers the code in this repository, not the GUIRS name or logo.
+The MIT License covers the code in this repository, not the GUIRS name or logo.
 
 You may use the name to refer to the project, for example "built with GUIRS" or "a theme for
 GUIRS", and distribute unmodified copies under their original name.

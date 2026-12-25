@@ -11,6 +11,7 @@ members = [
     "snapshots",
     "site-live",
     "mobile-gallery",
+    "storybook",
 ]
 
 [workspace.package]
@@ -18,7 +19,7 @@ version = "0.3.0"
 edition = "2024"
 rust-version = "1.89"
 publish = false
-license = "Apache-2.0"
+license = "MIT"
 repository = "https://github.com/DEEIX-AI/guirs"
 homepage = "https://guirs.io"
 authors = ["Chenyme", "DEEIX AI"]
@@ -75,13 +76,22 @@ softbuffer = { version = "0.4", default-features = false, features = [
     "wayland",
     "wayland-dlopen",
 ] }
+# GPU presentation, behind the `gpu` feature of `guirs-render` / `guirs`.
+wgpu = "31.0"
+# Blocks on the async adapter/device creation wgpu requires.
+pollster = "1.0"
+# Hot-reloads the Storybook UI library without restarting the window.
+hot-lib-reloader = "0.8"
 ndk = { version = "0.9", default-features = false }
 zune-jpeg = { version = "0.5", default-features = false, features = [
     "std",
     "neon",
     "x86",
 ] }
+# WebP decoding, behind the `webp` feature of `guirs`.
 image-webp = "0.2"
+# Full SVG parsing and CPU rendering, behind the `svg` feature of `guirs`.
+resvg = "0.51"
 accesskit = "0.25"
 accesskit_winit = "0.34"
 accesskit_consumer = "0.39"

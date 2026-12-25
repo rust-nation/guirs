@@ -207,3 +207,91 @@ fn a_checker_cell_wider_than_any_canvas_fills_what_shows_of_it() {
         }
     }
 }
+
+#[test]
+fn transformed_layer_identity_matches_source() {
+    let (w, h) = (6usize, 6usize);
+    let area = IRect::new(0, 0, w as i32, h as i32);
+    let layer: Vec<u32> = (0..(w * h) as u32)
+        .map(|i| 0xff00_0000 | (i * 7))
+        .collect();
+    let mut px = vec![0xff00_0000; w * h];
+    canvas(&mut px, w, h).blend_transformed(
+        area,
+        &layer,
+        1.0,
+        (0.0, 0.0),
+        (1.0, 1.0),
+        (0.0, 0.0),
+        0.0,
+        (0.5, 0.5),
+    );
+    assert_eq!(px, layer);
+}
+
+#[test]
+fn transformed_layer_rotates_90_degrees_clockwise() {
+    // Place a red marker in the top-left corner of a 6x6 layer; after 90° CW it lands top-right.
+    let (w, h) = (6usize, 6usize);
+    let area = IRect::new(0, 0, w as i32, h as i32);
+    let mut layer = vec![0xff00_0000; w * h];
+    let red = 0xffff_0000;
+    layer[0] = red;
+    let mut px = vec![0xff00_0000; w * h];
+    canvas(&mut px, w, h).blend_transformed(
+        area,
+        &layer,
+        1.0,
+        (0.0, 0.0),
+        (1.0, 1.0),
+        (0.0, 0.0),
+        std::f32::consts::FRAC_PI_2,
+        (0.5, 0.5),
+    );
+    assert_eq!(px[w - 1], red);
+    assert_eq!(px[0], 0xff00_0000);
+}
+
+#[test]
+fn transformed_layer_translates_and_respects_origin() {
+    let (w, h) = (8usize, 8usize);
+    let area = IRect::new(0, 0, 2, 2);
+    let green = 0xff00_ff00;
+    let layer = vec![green; 4];
+    let mut px = vec![0xff00_0000; w * h];
+    canvas(&mut px, w, h).blend_transformed(
+        area,
+        &layer,
+        1.0,
+        (3.0, 2.0),
+        (1.0, 1.0),
+        (0.0, 0.0),
+        0.0,
+        (0.0, 0.0),
+    );
+    assert_eq!(px[2 * w + 3], green);
+    assert_eq!(px[0], 0xff00_0000);
+}
+
+#[test]
+fn filters_apply_blur_grayscale_and_brightness() {
+    let (w, h) = (5usize, 5usize);
+    let area = IRect::new(0, 0, w as i32, h as i32);
+    let mut px = vec![0xff00_0000; w * h];
+    px[2 * w + 2] = 0xffff_0000; // bright red center
+    canvas(&mut px, w, h).apply_filters(area, 1, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0);
+    assert!(px[2 * w + 1] > 0xff00_0000, "blur spreads to neighbor");
+
+    let mut gs = vec![0xffff_4020; 4];
+    canvas(&mut gs, 2, 2).apply_filters(IRect::new(0, 0, 2, 2), 0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0);
+    let (r, g, b) = ((gs[0] >> 16) & 0xff, (gs[0] >> 8) & 0xff, gs[0] & 0xff);
+    assert_eq!(r, g);
+    assert_eq!(g, b);
+
+    canvas(&mut gs, 2, 2).apply_filters(IRect::new(0, 0, 2, 2), 0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0);
+    assert_eq!(gs, vec![0xff00_0000; 4]);
+
+    let mut inv = vec![0xff00_0000; 1];
+    canvas(&mut inv, 1, 1).apply_filters(IRect::new(0, 0, 1, 1), 0, 0.0, 1.0, 1.0, 1.0, 0.0, 1.0, 0.0);
+    assert_eq!(inv[0], 0xffff_ffff);
+}

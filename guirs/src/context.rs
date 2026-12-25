@@ -1442,17 +1442,16 @@ impl Context {
                 (self.clips[p], self.clips_px[p], self.layers[p])
             };
             self.layers.push(layer);
-            let (clip, clip_px) = if node.clips_x() {
+            let (clip, clip_px) = if node.clips_x() || node.clips_y() {
                 let ((x, y), (dx, dy)) = self.tree.drawn[i];
                 let (left, top, right, bottom) =
                     clip_pixels(Rect::new(x, y, node.rect.w, node.rect.h), scale);
-                let mut px = (
-                    parent_px.0.max(left + dx),
-                    parent_px.1,
-                    parent_px.2.min(right + dx),
-                    parent_px.3,
-                );
-                if node.style.clip {
+                let mut px = parent_px;
+                if node.clips_x() {
+                    px.0 = px.0.max(left + dx);
+                    px.2 = px.2.min(right + dx);
+                }
+                if node.clips_y() {
                     px.1 = px.1.max(top + dy);
                     px.3 = px.3.min(bottom + dy);
                 }
@@ -1517,7 +1516,16 @@ impl Context {
             }
             let full = self.tree.nodes[node as usize].rect;
             let visible = self.clips[node as usize].intersect(full);
-            if !self.passive.contains(&id) {
+            let mut pointer_blocked = false;
+            let mut cur = node;
+            while cur != NONE {
+                if !self.tree.nodes[cur as usize].style.pointer_events {
+                    pointer_blocked = true;
+                    break;
+                }
+                cur = self.tree.nodes[cur as usize].parent;
+            }
+            if !self.passive.contains(&id) && !pointer_blocked {
                 self.hits.push((id, visible, self.layers[node as usize]));
             }
             self.rects.insert(id, (visible, full));
@@ -1738,7 +1746,7 @@ impl Context {
 
     /// Like [`Self::animate`], taking `factor` times the theme's motion.
     pub(crate) fn animate_slower(&mut self, id: Id, slot: u8, target: f32, factor: f32) -> f32 {
-        let motion = Motion::new(self.theme.motion * factor);
+        let motion = Motion::new(self.theme.motion * factor).easing(self.theme.easing);
         self.animate_with(id, slot, target, motion)
     }
 
@@ -1749,12 +1757,19 @@ impl Context {
         } else {
             0.0
         };
+        let delay = if self.theme.motion > 0.0 {
+            motion.delay
+        } else {
+            0.0
+        };
         let frame = self.frames;
         let entry = (self.anims.entry((id, slot))).or_insert((Transition::at(target), frame));
         entry.1 = frame;
         let starts = entry.0.to != target;
         let dt = if starts { self.frame_dt } else { self.dt };
-        let shown = entry.0.step_with(target, dt, seconds, motion.easing);
+        let shown = entry
+            .0
+            .step_motion(target, dt, seconds, delay, motion.easing);
         if shown != target {
             self.repaint = true;
         }
@@ -1877,6 +1892,8 @@ pub(crate) struct Transition {
     /// Where the current transition started.
     from: f32,
     to: f32,
+    /// Remaining delay in seconds before advancing `progress`.
+    delay_left: f32,
     /// Through the current transition, 0 to 1, before easing.
     progress: f32,
     shown: f32,
@@ -1887,6 +1904,7 @@ impl Transition {
         Transition {
             from: value,
             to: value,
+            delay_left: 0.0,
             progress: 1.0,
             shown: value,
         }
@@ -1900,12 +1918,34 @@ impl Transition {
 
     /// Like [`Self::step`], following `easing`.
     pub(crate) fn step_with(&mut self, target: f32, dt: f32, motion: f32, easing: Easing) -> f32 {
+        self.step_motion(target, dt, motion, 0.0, easing)
+    }
+
+    /// Like [`Self::step_with`], waiting `delay` seconds after each target change before moving.
+    pub(crate) fn step_motion(
+        &mut self,
+        target: f32,
+        dt: f32,
+        motion: f32,
+        delay: f32,
+        easing: Easing,
+    ) -> f32 {
         if target != self.to {
-            (self.from, self.to, self.progress) = (self.shown, target, 0.0);
+            (self.from, self.to, self.delay_left, self.progress) =
+                (self.shown, target, delay.max(0.0), 0.0);
+        }
+        let mut remaining = dt.max(0.0);
+        if self.delay_left > 0.0 {
+            if remaining < self.delay_left {
+                self.delay_left -= remaining;
+                return self.shown;
+            }
+            remaining -= self.delay_left;
+            self.delay_left = 0.0;
         }
         let length = motion * (self.to - self.from).abs();
         self.progress = match length > 0.0 {
-            true => (self.progress + dt / length).min(1.0),
+            true => (self.progress + remaining / length).min(1.0),
             false => 1.0,
         };
         let eased = easing.at(self.progress);

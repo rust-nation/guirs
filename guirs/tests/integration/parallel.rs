@@ -1,6 +1,6 @@
 //! Multithreaded drawing matches single-threaded drawing pixel for pixel.
 
-#[path = "../../examples/common/gallery.rs"]
+#[path = "../../stories/common/gallery.rs"]
 mod gallery;
 
 use guirs::{App, Color, Context, Frame, Offscreen, Rect, Sizing, Style, Theme, Ui};

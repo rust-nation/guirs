@@ -9,6 +9,6 @@ fn main() -> Result<(), guirs::Error> {
     let options = Options::new("GUIRS Gallery")
         .size(1040, 720)
         .min_size(360, 320)
-        .locale(Locale::zh_cn());
+        .locale(Locale::en());
     guirs::run(options, gallery::Gallery::new())
 }

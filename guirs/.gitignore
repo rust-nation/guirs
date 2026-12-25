@@ -1,6 +1,8 @@
 # Read-only copies of the sibling crates, for analysis. Not part of the build.
 .vendor/
-
+graphify-out/
+wiki/
+.andromity/
 # An Obsidian vault that was committed by accident; kept out of the repo.
 guirs/
 

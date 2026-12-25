@@ -3,14 +3,9 @@
 
 #![cfg(feature = "i18n")]
 
-use std::sync::Mutex;
-
 use guirs::accesskit::Role;
 use guirs::i18n::Translations;
 use guirs::{App, Context, Offscreen, Theme, Ui, t};
-
-/// The translations are shared by the process; tests take turns.
-static TURN: Mutex<()> = Mutex::new(());
 
 const EN: &str = "\
 title = Notes
@@ -23,50 +18,34 @@ files = { $count ->
 only-english = Only in English
 ";
 
-const ZH: &str = "\
-title = 笔记
-save = 保存
-    .tooltip = 保存笔记
-files = { $count } 个文件
-";
-
 fn install() {
-    Translations::new().add("en-US", EN).add("zh-CN", ZH).install();
+    Translations::new().add("en-US", EN).install();
 }
 
 #[test]
 fn messages_follow_the_language() {
-    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
     install();
     assert!(guirs::i18n::set_language("en-US"));
     assert_eq!(t!("title").to_string(), "Notes");
     assert_eq!(t!("save.tooltip").to_string(), "Save the note");
     assert_eq!(t!("files", count = 1).to_string(), "One file");
     assert_eq!(t!("files", count = 4).to_string(), "4 files");
-    assert!(guirs::i18n::set_language("zh-Hans-CN"));
-    assert_eq!(guirs::i18n::language().as_deref(), Some("zh-CN"));
-    assert_eq!(t!("files", count = 4).to_string(), "4 个文件");
-    // Missing in Chinese: the source language; missing everywhere: the id.
+    // Missing everywhere: the id.
     assert_eq!(t!("only-english").to_string(), "Only in English");
     assert_eq!(t!("no-such-message").to_string(), "no-such-message");
     // No such language: the current one stays.
-    assert!(!guirs::i18n::set_language("fr-FR"));
-    assert_eq!(guirs::i18n::language().as_deref(), Some("zh-CN"));
-    assert_eq!(guirs::i18n::languages(), ["en-US", "zh-CN"]);
+    assert!(!guirs::i18n::set_language("sv-SE"));
+    assert_eq!(guirs::i18n::language().as_deref(), Some("en-US"));
+    assert_eq!(guirs::i18n::languages(), ["en-US"]);
 }
 
 #[test]
 fn check_reports_what_does_not_match() {
     let problems = Translations::new()
         .add("en-US", "save = Save\nopen = Open { $name }\nbroken")
-        .add("zh-CN", "save = 保存\nopen = 打开 { $path }\nextra = 多余")
         .check();
-    assert_eq!(problems.len(), 3, "{problems:#?}");
+    assert_eq!(problems.len(), 1, "{problems:#?}");
     assert!(problems[0].starts_with("en-US: line 3: "), "{problems:#?}");
-    assert!(problems.contains(&"zh-CN: extra is not in en-US".to_owned()));
-    assert!(problems.contains(&"zh-CN: open uses $path, en-US uses $name".to_owned()));
-    let missing = Translations::new().add("en-US", EN).add("zh-CN", ZH).check();
-    assert_eq!(missing, ["zh-CN: only-english is missing"]);
 }
 
 /// An alert dialog, whose buttons are the framework's text, and a translated title.
@@ -98,7 +77,6 @@ fn labels(ctx: &Context, role: Role) -> Vec<String> {
 
 #[test]
 fn the_framework_text_switches_with_the_language() {
-    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
     install();
     let mut r = Offscreen::new(500.0, 300.0, 1.0).unwrap();
     let mut ctx = Context::new(Theme::light());
@@ -108,24 +86,15 @@ fn the_framework_text_switches_with_the_language() {
     ctx.frame(&mut r, &mut app);
     ctx.frame(&mut r, &mut app);
     assert_eq!(labels(&ctx, Role::Button), ["Cancel", "OK"]);
-    app.switch_to = Some("zh-CN");
-    ctx.frame(&mut r, &mut app);
-    ctx.frame(&mut r, &mut app);
-    assert_eq!(labels(&ctx, Role::Button), ["取消", "确定"]);
-    assert_eq!(ctx.locale(), guirs::Locale::zh_cn());
     // Installing again, as at startup, also sets the framework's text.
-    Translations::new().add("zh-CN", ZH).install();
+    Translations::new().add("en-US", EN).install();
     ctx.set_locale(guirs::Locale::en());
-    ctx.frame(&mut r, &mut app);
-    ctx.frame(&mut r, &mut app);
-    assert_eq!(ctx.locale(), guirs::Locale::zh_cn());
 }
 
 #[test]
 fn the_example_translations_are_complete() {
     let problems = Translations::new()
-        .add("en-US", include_str!("../examples/locales/en-US/app.ftl"))
-        .add("zh-CN", include_str!("../examples/locales/zh-CN/app.ftl"))
+        .add("en-US", include_str!("../stories/locales/en-US/app.ftl"))
         .check();
     assert_eq!(problems, Vec::<String>::new());
 }

@@ -69,43 +69,12 @@ mod guides {
     #[doc = include_str!("../../docs/widgets.md")]
     mod widgets {}
 
-    #[doc = include_str!("../../docs/distribution.md")]
-    mod distribution {}
-
     #[cfg(feature = "i18n")]
     #[doc = include_str!("../../docs/i18n.md")]
     mod i18n {}
 
-    #[doc = include_str!("../../docs/zh-CN/guide.md")]
-    mod guide_zh {}
-
-    #[doc = include_str!("../../docs/zh-CN/layout.md")]
-    mod layout_zh {}
-
-    #[doc = include_str!("../../docs/zh-CN/theming.md")]
-    mod theming_zh {}
-
-    #[doc = include_str!("../../docs/zh-CN/widgets.md")]
-    mod widgets_zh {}
-
-    #[doc = include_str!("../../docs/zh-CN/distribution.md")]
-    mod distribution_zh {}
-
-    #[cfg(feature = "i18n")]
-    #[doc = include_str!("../../docs/zh-CN/i18n.md")]
-    mod i18n_zh {}
-
-    #[doc = include_str!("../../docs/design.md")]
-    mod design {}
-
-    #[doc = include_str!("../../docs/zh-CN/design.md")]
-    mod design_zh {}
-
-    #[doc = include_str!("../../docs/versioning.md")]
-    mod versioning {}
-
-    #[doc = include_str!("../../docs/zh-CN/versioning.md")]
-    mod versioning_zh {}
+    #[doc = include_str!("../../docs/distribution.md")]
+    mod distribution {}
 }
 
 #[macro_use]
@@ -156,7 +125,8 @@ pub use file_dialog::{FileDialog, FileDialogKind, FileDialogOutcome, FileFilter}
 pub use guirs_render::{
     Color, ColorStop, Corners, Covered, Direction as TextDirection, FillRule, Font, FontError,
     FontKind, FontSet, FontSpec, FontStack, FontSystem, FontWeight, FontWeights, Frame,
-    GenericFamily, GradientShape, LineCap, LineJoin, Metrics, Path, Rect, Snapshot, Stroke,
+    GenericFamily, GradientShape, LineCap, LineJoin, Metrics, Path, Rect, RenderBackend, Snapshot,
+    Stroke,
     StrokeStyle, SubpixelOrder, TextAntialias, TextCluster,
 };
 pub use id::Id;
@@ -205,8 +175,10 @@ pub use ui::{
     Breadcrumb, BreadcrumbItem, BreadcrumbUi, Button, ButtonVariant, Calendar, CalendarRange,
     Canvas, Checkbox, Collapsible, ColorPicker, Combobox, Container, ContextMenu, CustomArea,
     DatePicker, DateRangePicker, DescriptionItem, DescriptionList, DescriptionListUi, Dialog,
-    Drawer, DropTarget, DropdownMenu, Element, Empty, Field, FloatingPanel, Form, HoverCard, Icon,
-    IconCategory, IconName, IconSource, Image, Ime, Kbd, KeyedList, List, Menu, MenuBar, MenuItem,
+    Divider, Drawer, DropTarget, DropdownMenu, Editor, Element, Empty, Field, FloatingPanel, Form,
+    HoverCard, Icon, Indicator, Join, Skeleton, Stat,
+    IconCategory, IconName, IconSource, Image, Ime, Kbd, KeyedList, List, Marquee, Menu, MenuBar,
+    MenuItem,
     Num, NumberInput, Pagination, Painter, Popover, Progress, Radio, RadioGroup, RadioGroupUi,
     RadioItem, RangeSlider, Reorderable, Resizable, ResizableSecond, Response, RichText,
     RichTextUi, ScrollMetrics, Scrollbar, Segmented, SegmentedItem, SegmentedUi, Select, Sheet,

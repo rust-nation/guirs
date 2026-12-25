@@ -82,6 +82,113 @@ fn paint_range<A: App>(
     frame: &mut Frame<'_>,
     app: &mut A,
     layer: u16,
+    i: usize,
+    end: usize,
+) {
+    let mut has_z = false;
+    let mut scan = i;
+    while scan < end {
+        let node = &ctx.tree.nodes[scan];
+        if ctx.layers[scan] == layer && node.style.z_index != 0 {
+            has_z = true;
+            break;
+        }
+        scan = if node.end as usize > scan {
+            node.end as usize
+        } else {
+            scan + 1
+        };
+    }
+    if has_z {
+        let mut children: Vec<(i32, usize, usize)> = Vec::new();
+        let mut scan = i;
+        while scan < end {
+            let node = &ctx.tree.nodes[scan];
+            let next = (node.end as usize).max(scan + 1).min(end);
+            children.push((node.style.z_index, scan, next));
+            scan = next;
+        }
+        children.sort_by_key(|&(z, _, _)| z);
+        for (_, start, next) in children {
+            paint_range_in_order(ctx, frame, app, layer, start, next);
+        }
+        return;
+    }
+    paint_range_in_order(ctx, frame, app, layer, i, end);
+}
+
+#[derive(Clone, Copy)]
+struct FilterSpec {
+    blur: f32,
+    grayscale: f32,
+    brightness: f32,
+    contrast: f32,
+    saturate: f32,
+    sepia: f32,
+    invert: f32,
+    hue_rotate: f32,
+}
+
+impl FilterSpec {
+    fn from_style(style: &Style) -> Self {
+        Self {
+            blur: style.blur,
+            grayscale: style.grayscale,
+            brightness: style.brightness,
+            contrast: style.contrast,
+            saturate: style.saturate,
+            sepia: style.sepia,
+            invert: style.invert,
+            hue_rotate: style.hue_rotate,
+        }
+    }
+
+    fn backdrop_from_style(style: &Style) -> Self {
+        Self {
+            blur: style.backdrop_blur,
+            grayscale: style.backdrop_grayscale,
+            brightness: style.backdrop_brightness,
+            contrast: style.backdrop_contrast,
+            saturate: style.backdrop_saturate,
+            sepia: style.backdrop_sepia,
+            invert: style.backdrop_invert,
+            hue_rotate: style.backdrop_hue_rotate,
+        }
+    }
+
+    fn is_identity(self) -> bool {
+        self.blur <= 0.0
+            && self.grayscale <= 1e-4
+            && (self.brightness - 1.0).abs() <= 1e-4
+            && (self.contrast - 1.0).abs() <= 1e-4
+            && (self.saturate - 1.0).abs() <= 1e-4
+            && self.sepia <= 1e-4
+            && self.invert <= 1e-4
+            && self.hue_rotate.abs() <= 1e-4
+    }
+
+    fn apply(self, frame: &mut Frame<'_>, rect: Rect) {
+        if !self.is_identity() {
+            frame.filter_rect(
+                rect,
+                self.blur,
+                self.grayscale,
+                self.brightness,
+                self.contrast,
+                self.saturate,
+                self.sepia,
+                self.invert,
+                self.hue_rotate,
+            );
+        }
+    }
+}
+
+fn paint_range_in_order<A: App>(
+    ctx: &Context,
+    frame: &mut Frame<'_>,
+    app: &mut A,
+    layer: u16,
     mut i: usize,
     end: usize,
 ) {
@@ -92,12 +199,54 @@ fn paint_range<A: App>(
         }
         let node = &ctx.tree.nodes[i];
         let seen = ctx.reach(i, 0.0);
-        if seen.w <= 0.0 || seen.h <= 0.0 || ctx.opacities[i] <= 0.0 {
-            i = if node.style.clip || ctx.opacities[i] <= 0.0 {
+        if seen.w <= 0.0 || seen.h <= 0.0 || ctx.opacities[i] <= 0.0 || node.style.invisible {
+            i = if node.style.clip || ctx.opacities[i] <= 0.0 || node.style.invisible {
                 node.end as usize
             } else {
                 i + 1
             };
+            continue;
+        }
+        FilterSpec::backdrop_from_style(&node.style).apply(frame, node.rect);
+        let filter = FilterSpec::from_style(&node.style);
+        if !filter.is_identity() {
+            let rect = node.rect;
+            in_place(ctx, frame, i, |frame, rect, clip| {
+                paint_node(ctx, frame, app, i, rect, clip, true);
+            });
+            paint_range(ctx, frame, app, layer, i + 1, node.end as usize);
+            filter.apply(frame, rect);
+            i = node.end as usize;
+            continue;
+        }
+        let transformed = (node.style.scale_x - 1.0).abs() >= 1e-4
+            || (node.style.scale_y - 1.0).abs() >= 1e-4
+            || node.style.rotate.abs() >= 1e-4
+            || node.style.translate.0.abs() >= 1e-4
+            || node.style.translate.1.abs() >= 1e-4
+            || node.style.skew.0.abs() >= 1e-4
+            || node.style.skew.1.abs() >= 1e-4;
+        if transformed {
+            let (sx, sy) = (node.style.scale_x, node.style.scale_y);
+            if sx.abs() < 1e-4 || sy.abs() < 1e-4 {
+                i = node.end as usize;
+                continue;
+            }
+            let rect = node.rect;
+            let backdrop = frame.capture(rect);
+            let opacity = ctx.opacities[i];
+            let translate = node.style.translate;
+            let skew = node.style.skew;
+            let rotate = node.style.rotate;
+            let origin = node.style.origin;
+            in_place(ctx, frame, i, |frame, rect, clip| {
+                paint_node(ctx, frame, app, i, rect, clip, true);
+            });
+            paint_range(ctx, frame, app, layer, i + 1, node.end as usize);
+            let fg = frame.capture(rect);
+            frame.restore(&backdrop, Color::hex(0x000000).alpha(0.0));
+            frame.blend_transformed(&fg, opacity, translate, (sx, sy), skew, rotate, origin);
+            i = node.end as usize;
             continue;
         }
         let has_inner = i + 1 < node.end as usize || !matches!(ctx.elements[i], Content::Box);

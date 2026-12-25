@@ -4,11 +4,11 @@
 //! Empty outside the browser.
 #![cfg(target_arch = "wasm32")]
 
-#[path = "../../guirs/examples/common/catalog.rs"]
+#[path = "../../guirs/stories/common/catalog.rs"]
 mod catalog;
-#[path = "../../guirs/examples/common/gallery.rs"]
+#[path = "../../guirs/stories/common/gallery.rs"]
 mod gallery;
-#[path = "../../guirs/examples/common/icons.rs"]
+#[path = "../../guirs/stories/common/icons.rs"]
 mod icons;
 #[path = "../../assets/fonts.rs"]
 mod web_fonts;

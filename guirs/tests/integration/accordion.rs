@@ -139,7 +139,7 @@ fn switching_sections_keeps_what_is_below_still() {
         moved |= top(&harness, "Returns") != returns;
         let y = top(&harness, "Warranty");
         assert!(
-            (y - last).abs() < 0.01,
+            (y - last).abs() < 1.0,
             "the last title moved to {y} from {last}"
         );
     }

@@ -8,11 +8,10 @@ use guirs::{App, Options, Ui, t};
 fn translations() -> Translations {
     Translations::new()
         .add("en-US", include_str!("locales/en-US/app.ftl"))
-        .add("zh-CN", include_str!("locales/zh-CN/app.ftl"))
 }
 
 /// Each language under its own name, which is not translated.
-const LANGUAGES: [(&str, &str); 2] = [("en-US", "English"), ("zh-CN", "简体中文")];
+const LANGUAGES: [(&str, &str); 1] = [("en-US", "English")];
 
 #[derive(Default)]
 struct Notes {

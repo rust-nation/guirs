@@ -106,32 +106,32 @@ struct Everything {
     secret: String,
 }
 
-const CITIES: [(usize, &str); 4] = [(0, "北京"), (1, "Berlin"), (2, "Lisbon"), (3, "Oslo")];
+const CITIES: [(usize, &str); 4] = [(0, "Beijing"), (1, "Berlin"), (2, "Lisbon"), (3, "Oslo")];
 
 impl App for Everything {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         self.frames += 1;
         if self.frames == 1 {
-            ui.toast("已保存").description("所有更改都已写入磁盘。").persistent();
-            self.tasks = vec!["写", "审", "发"];
+            ui.toast("Saved").description("All changes have been written to disk.").persistent();
+            self.tasks = vec!["Write", "Review", "Publish"];
         }
         ui.reorderable(&mut self.tasks, |task| *task).row().show(|ui, task, _| {
             ui.text(*task);
         });
         ui.set_action_enabled(Command::Rescan, self.saved > 0);
         // Set again each frame, unchanged.
-        ui.set_title(format_args!("点了 {} 次", self.count));
+        ui.set_title(format_args!("Clicked {} times", self.count));
         ui.set_badge(self.count);
         if ui.action(Command::Save) {
             self.saved += 1;
         }
         let muted = ui.theme().muted_foreground;
         ui.menu_bar().children(|ui| {
-            ui.menu("文件").children(|ui| {
-                ui.menu_item("保存").action(Command::Save);
+            ui.menu("File").children(|ui| {
+                ui.menu_item("Save").action(Command::Save);
             });
-            ui.menu("帮助").children(|ui| {
-                ui.menu_item("关于");
+            ui.menu("Help").children(|ui| {
+                ui.menu_item("About");
             });
         });
         ui.row().w_fill().h(100).gap(8).children(|ui| {
@@ -145,29 +145,29 @@ impl App for Everything {
                 });
             });
             let columns = [
-                guirs::TableColumn::new("名称").sortable(),
-                guirs::TableColumn::new("大小").w(600).sortable().resizable(),
+                guirs::TableColumn::new("Name").sortable(),
+                guirs::TableColumn::new("Size").w(600).sortable().resizable(),
             ];
             let table = ui.table(&columns, 50).h(100).sort(&mut self.sort);
             table.show(|row, i| {
-                row.text(format_args!("文件 {i}"));
+                row.text(format_args!("File {i}"));
                 row.text(i * 3);
             });
         });
         ui.container(Style::column().p(16.0).gap(10.0).w_fill()).children(|ui| {
-            ui.heading("你好，GUIRS").letter_spacing(0.5);
+            ui.heading("Hello, GUIRS").letter_spacing(0.5);
             // Punctuation fonts decided from the text around them.
-            ui.text("他说“你好”。");
-            ui.text("中文——English “引用”");
-            ui.text(format_args!("点了 {} 次", self.count)).text_color(muted);
+            ui.text("He said \"Hello\".");
+            ui.text("English—quoted text");
+            ui.text(format_args!("Clicked {} times", self.count)).text_color(muted);
             ui.row().gap(8).children(|ui| {
-                if ui.button(format_args!("点击 {}", self.count)).clicked() {
+                if ui.button(format_args!("Click {}", self.count)).clicked() {
                     self.count += 1;
                 }
-                ui.checkbox(&mut self.agree, "同意");
+                ui.checkbox(&mut self.agree, "Agree");
                 ui.segmented(&mut self.mode).small().children(|group| {
-                    group.item(0, "关闭");
-                    group.item(1, "原生");
+                    group.item(0, "Closed");
+                    group.item(1, "Native");
                 });
                 ui.icon(guirs::IconName::Folder);
                 // Dashes that move each frame: the paths are copied and drawn again.
@@ -232,8 +232,8 @@ impl App for Everything {
                 .selectable()
                 .clicked_key();
             self.saved += u32::from(opened.is_some());
-            self.input = ui.text_input(&mut self.name).placeholder("输入文字").response().rect();
-            let cities = ui.combobox(&mut self.city, &CITIES).placeholder("城市");
+            self.input = ui.text_input(&mut self.name).placeholder("Enter text").response().rect();
+            let cities = ui.combobox(&mut self.city, &CITIES).placeholder("City");
             cities.disabled_options(&[CITIES[1].0]);
             let mut closed = None;
             ui.tabs(&mut self.city, &CITIES).closable(&mut closed);
@@ -245,7 +245,7 @@ impl App for Everything {
         ui.custom_area(7, Sizing::Fixed(200.0), Sizing::Fixed(80.0)).opaque();
         ui.scroll().style(Style::column().w_fill().h(120.0)).children(|ui| {
             for i in 0..20 {
-                ui.text(format_args!("滚动区域第 {i} 行"));
+                ui.text(format_args!("Scroll area row {i}"));
             }
         });
         let list = ui.list(1000).estimated_row_height(16).h(32);

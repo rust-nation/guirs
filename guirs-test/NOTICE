@@ -1,7 +1,7 @@
 GUIRS
 Copyright 2026 Chenyme (https://github.com/chenyme) and DEEIX AI (https://deeix.com)
 
-This product is licensed under the Apache License, Version 2.0.
+This product is licensed under the MIT License.
 See the LICENSE file for the full license text.
 
 The rendering layer (guirs-render) is derived from

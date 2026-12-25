@@ -15,9 +15,9 @@ mkdir -p $cache
 # What the examples say outside ASCII.
 python3 - > $cache/characters.txt <<'PY'
 files = [
-    "guirs/examples/common/catalog.rs",
-    "guirs/examples/common/gallery.rs",
-    "guirs/examples/common/icons.rs",
+    "guirs/stories/common/catalog.rs",
+    "guirs/stories/common/gallery.rs",
+    "guirs/stories/common/icons.rs",
     "guirs/src/locale.rs",
 ]
 used = {c for name in files for c in open(name, encoding="utf-8").read() if ord(c) > 0x7F}

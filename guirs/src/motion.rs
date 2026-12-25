@@ -7,20 +7,95 @@ fenced! {
     pub struct Motion {
         /// Seconds for a change across the whole range, 0 to 1. 0 jumps to the target.
         pub seconds: f32,
+        /// Seconds to wait after a target change before moving. 0 starts immediately.
+        pub delay: f32,
         /// Curve.
         pub easing: Easing,
     }
 }
 
 impl Motion {
+    /// Instant transition (`transition-none`).
+    pub const NONE: Motion = Motion {
+        seconds: 0.0,
+        delay: 0.0,
+        easing: Easing::Linear,
+    };
+    /// Tailwind `duration-75` (75 ms).
+    pub const DURATION_75: f32 = 0.075;
+    /// Tailwind `duration-100` (100 ms).
+    pub const DURATION_100: f32 = 0.100;
+    /// Tailwind `duration-150` (150 ms).
+    pub const DURATION_150: f32 = 0.150;
+    /// Tailwind `duration-200` (200 ms).
+    pub const DURATION_200: f32 = 0.200;
+    /// Tailwind `duration-300` (300 ms).
+    pub const DURATION_300: f32 = 0.300;
+    /// Tailwind `duration-500` (500 ms).
+    pub const DURATION_500: f32 = 0.500;
+    /// Tailwind `duration-700` (700 ms).
+    pub const DURATION_700: f32 = 0.700;
+    /// Tailwind `duration-1000` (1000 ms).
+    pub const DURATION_1000: f32 = 1.000;
+
     fenced! {
         "Takes `seconds` for a change across the whole range, easing out."; "use guirs::Motion;\n\nassert_eq!(Motion::new(0.18).seconds, 0.18);";
         #[must_use]
         pub fn new(seconds: f32) -> Motion {
             Motion {
                 seconds,
+                delay: 0.0,
                 easing: Easing::EaseOut,
             }
+        }
+    }
+
+    fenced! {
+        "Creates a transition lasting `ms` milliseconds (`duration-[<ms>]`), easing out."; "use guirs::Motion;\n\nassert!((Motion::duration_ms(150.0).seconds - 0.15).abs() < 1e-6);";
+        #[must_use]
+        pub fn duration_ms(ms: f32) -> Motion {
+            Motion::new((ms / 1000.0).max(0.0))
+        }
+    }
+
+    fenced! {
+        "Waits `seconds` after a target change before moving."; "use guirs::Motion;\n\nassert_eq!(Motion::new(0.2).delay(0.1).delay, 0.1);";
+        #[must_use]
+        pub fn delay(mut self, seconds: f32) -> Motion {
+            self.delay = seconds.max(0.0);
+            self
+        }
+    }
+
+    fenced! {
+        "Waits `ms` milliseconds after a target change before moving (`delay-[<ms>]`)."; "use guirs::Motion;\n\nassert!((Motion::duration_ms(200.0).delay_ms(75.0).delay - 0.075).abs() < 1e-6);";
+        #[must_use]
+        pub fn delay_ms(self, ms: f32) -> Motion {
+            self.delay(ms / 1000.0)
+        }
+    }
+
+    fenced! {
+        "Uses Tailwind's `ease-in` cubic Bézier curve `(0.4, 0.0, 1.0, 1.0)`."; "use guirs::{Easing, Motion};\n\nassert_eq!(Motion::new(0.15).tailwind_ease_in().easing, Easing::TAILWIND_EASE_IN);";
+        #[must_use]
+        pub fn tailwind_ease_in(self) -> Motion {
+            self.easing(Easing::TAILWIND_EASE_IN)
+        }
+    }
+
+    fenced! {
+        "Uses Tailwind's `ease-out` cubic Bézier curve `(0.0, 0.0, 0.2, 1.0)`."; "use guirs::{Easing, Motion};\n\nassert_eq!(Motion::new(0.15).tailwind_ease_out().easing, Easing::TAILWIND_EASE_OUT);";
+        #[must_use]
+        pub fn tailwind_ease_out(self) -> Motion {
+            self.easing(Easing::TAILWIND_EASE_OUT)
+        }
+    }
+
+    fenced! {
+        "Uses Tailwind's `ease-in-out` cubic Bézier curve `(0.4, 0.0, 0.2, 1.0)`."; "use guirs::{Easing, Motion};\n\nassert_eq!(Motion::new(0.15).tailwind_ease_in_out().easing, Easing::TAILWIND_EASE_IN_OUT);";
+        #[must_use]
+        pub fn tailwind_ease_in_out(self) -> Motion {
+            self.easing(Easing::TAILWIND_EASE_IN_OUT)
         }
     }
 
@@ -94,6 +169,13 @@ fenced! {
 }
 
 impl Easing {
+    /// Tailwind's `ease-in` curve: `cubic-bezier(0.4, 0, 1, 1)`.
+    pub const TAILWIND_EASE_IN: Easing = Easing::CubicBezier(0.4, 0.0, 1.0, 1.0);
+    /// Tailwind's `ease-out` curve: `cubic-bezier(0, 0, 0.2, 1)`.
+    pub const TAILWIND_EASE_OUT: Easing = Easing::CubicBezier(0.0, 0.0, 0.2, 1.0);
+    /// Tailwind's `ease-in-out` curve: `cubic-bezier(0.4, 0, 0.2, 1)`.
+    pub const TAILWIND_EASE_IN_OUT: Easing = Easing::CubicBezier(0.4, 0.0, 0.2, 1.0);
+
     fenced! {
         "Returns the share of the way covered at `t`, the share of the time (0–1)."; "use guirs::Easing;\n\nlet standard = Easing::CubicBezier(0.4, 0.0, 0.2, 1.0);\nassert_eq!(standard.at(0.0), 0.0);\nassert!(standard.at(0.5) > 0.5);\nassert_eq!(standard.at(1.0), 1.0);";
         pub fn at(self, t: f32) -> f32 {

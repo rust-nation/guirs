@@ -29,14 +29,14 @@ const KEYS: [Key; 4] = [Key::Left, Key::Right, Key::Up, Key::Down];
 /// The sides and corners of a panel the user resizes by: where each is, as `-1` for the start of
 /// an axis (left, top), `1` for its end and `0` between, and the cursor over it.
 const HANDLES: [(&str, (i8, i8), CursorIcon); 8] = [
-    ("n", (0, -1), CursorIcon::ResizeVertical),
-    ("s", (0, 1), CursorIcon::ResizeVertical),
-    ("w", (-1, 0), CursorIcon::ResizeHorizontal),
-    ("e", (1, 0), CursorIcon::ResizeHorizontal),
-    ("nw", (-1, -1), CursorIcon::ResizeNwse),
-    ("se", (1, 1), CursorIcon::ResizeNwse),
-    ("ne", (1, -1), CursorIcon::ResizeNesw),
-    ("sw", (-1, 1), CursorIcon::ResizeNesw),
+    ("n", (0, -1), CursorIcon::ResizeN),
+    ("s", (0, 1), CursorIcon::ResizeS),
+    ("w", (-1, 0), CursorIcon::ResizeW),
+    ("e", (1, 0), CursorIcon::ResizeE),
+    ("nw", (-1, -1), CursorIcon::ResizeNw),
+    ("se", (1, 1), CursorIcon::ResizeSe),
+    ("ne", (1, -1), CursorIcon::ResizeNe),
+    ("sw", (-1, 1), CursorIcon::ResizeSw),
 ];
 
 documented! {

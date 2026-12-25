@@ -225,6 +225,26 @@ documented! {
         ZoomOut,
         /// Not allowed.
         NotAllowed,
+        /// Cannot be dropped here.
+        NoDrop,
+        /// Hidden cursor.
+        None,
+        /// Resize north (top edge).
+        ResizeN,
+        /// Resize east (right edge).
+        ResizeE,
+        /// Resize south (bottom edge).
+        ResizeS,
+        /// Resize west (left edge).
+        ResizeW,
+        /// Resize northeast (top-right corner).
+        ResizeNe,
+        /// Resize northwest (top-left corner).
+        ResizeNw,
+        /// Resize southeast (bottom-right corner).
+        ResizeSe,
+        /// Resize southwest (bottom-left corner).
+        ResizeSw,
     }
 }
 

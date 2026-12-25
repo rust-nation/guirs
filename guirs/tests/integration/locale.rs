@@ -31,28 +31,29 @@ fn alert_dialog_buttons_follow_the_locale() {
     let mut harness = sized(Confirm { locale: None }, 500.0, 300.0);
     harness.frame();
     assert_eq!(buttons(&harness), ["Cancel", "OK"]);
-    harness.app.locale = Some(Locale::zh_cn());
+    // Test custom locale text replacement
+    let mut locale = Locale::en();
+    locale.cancel = "Adios";
+    harness.ctx.set_locale(locale);
     harness.frame();
-    harness.frame();
-    assert_eq!(buttons(&harness), ["取消", "确定"]);
-    assert_eq!(harness.ctx.locale(), Locale::zh_cn());
+    assert_eq!(buttons(&harness), ["Adios", "OK"]);
 }
 
 #[test]
 fn single_texts_can_be_replaced() {
-    let mut locale = Locale::zh_cn();
-    locale.ok = "好";
+    let mut locale = Locale::en();
+    locale.ok = "Accept";
     let mut harness = sized(Confirm { locale: None }, 500.0, 300.0);
     harness.ctx.set_locale(locale);
     harness.frame();
-    assert_eq!(buttons(&harness), ["取消", "好"]);
+    assert_eq!(buttons(&harness), ["Accept", "Cancel"]);
 }
 
 struct Saved;
 
 impl App for Saved {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.toast("已保存").persistent();
+        ui.toast("Saved").persistent();
     }
 }
 
@@ -60,9 +61,11 @@ impl App for Saved {
 fn the_toast_close_button_is_named_by_the_locale() {
     let mut harness = sized(Saved, 500.0, 300.0);
     assert_eq!(buttons(&harness), ["Close"]);
-    harness.ctx.set_locale(Locale::zh_cn());
+    let mut locale = Locale::en();
+    locale.close = "Dismiss";
+    harness.ctx.set_locale(locale);
     harness.frame();
-    assert_eq!(buttons(&harness), ["关闭"]);
+    assert_eq!(buttons(&harness), ["Dismiss"]);
 }
 
 #[test]
@@ -70,12 +73,6 @@ fn language_tags_choose_a_built_in_locale() {
     let cases = [
         ("en", Some(Locale::en())),
         ("en-GB", Some(Locale::en())),
-        ("zh", Some(Locale::zh_cn())),
-        ("zh-CN", Some(Locale::zh_cn())),
-        ("zh-Hans-HK", Some(Locale::zh_cn())),
-        ("zh-Hant", Some(Locale::zh_tw())),
-        ("zh-TW", Some(Locale::zh_tw())),
-        ("zh_HK.UTF-8", Some(Locale::zh_tw())),
         ("ja-JP", Some(Locale::ja())),
         ("KO-kr", Some(Locale::ko())),
         ("fr-FR", Some(Locale::fr())),
@@ -94,10 +91,18 @@ fn language_tags_choose_a_built_in_locale() {
 fn every_built_in_locale_keeps_the_placeholders_of_its_patterns() {
     for locale in [
         Locale::en(),
-        Locale::zh_cn(),
-        Locale::zh_tw(),
         Locale::ja(),
         Locale::ko(),
+        Locale::ar(),
+        Locale::he(),
+        Locale::fr(),
+        Locale::de(),
+        Locale::es(),
+        Locale::it(),
+        Locale::pt(),
+        Locale::nl(),
+        Locale::pl(),
+        Locale::ru(),
     ] {
         assert!(
             locale.month_heading.contains("{month}") && locale.month_heading.contains("{year}")

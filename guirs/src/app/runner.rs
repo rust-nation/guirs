@@ -323,6 +323,7 @@ impl<A: App> Runner<A> {
         let main = key == Window::MAIN;
         let options = &self.views[index].options;
         let transparent = options.transparent && platform::shows_alpha(event_loop);
+        let backend = options.backend;
         let parent = (options.parent.filter(|&parent| parent != key))
             .and_then(|parent| self.views.iter().find(|v| v.key == parent))
             .and_then(|view| Some((view.key, Arc::clone(view.window()?))));
@@ -350,12 +351,18 @@ impl<A: App> Runner<A> {
         let background = view.ctx.theme().background;
         let shared = (self.views.iter()).find_map(|v| v.surface.as_ref().map(|s| &s.renderer));
         let renderer = match shared {
-            Some(other) => Renderer::with_font_system(
+            Some(other) => Renderer::with_font_system_and_backend(
                 Arc::clone(&window),
                 background,
                 other.font_system().clone(),
+                backend,
             ),
-            None => Renderer::new(Arc::clone(&window), background, &self.shared.fonts),
+            None => Renderer::new_with_backend(
+                Arc::clone(&window),
+                background,
+                &self.shared.fonts,
+                backend,
+            ),
         };
         let mut renderer = renderer.map_err(Error::from)?;
         renderer.set_transparent(transparent);

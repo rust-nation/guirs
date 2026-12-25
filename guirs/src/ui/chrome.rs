@@ -181,6 +181,13 @@ impl<'a> Ui<'a> {
             Focus::None => (false, 0.0),
         };
         let activated = focused && !disabled && self.activated(focused);
+        if response.hovered && matches!(spec.register, Register::Control | Register::Item { .. }) {
+            self.ctx.cursor = if disabled {
+                crate::CursorIcon::NotAllowed
+            } else {
+                crate::CursorIcon::Pointer
+            };
+        }
         let node = self.open(style, Content::Box);
         let stops = self.ctx.focusables.len();
         match spec.register {
@@ -258,9 +265,14 @@ impl<'a> Ui<'a> {
 
     /// As [`Ui::anim`], taking `factor` times the theme's motion: slower for a reveal, whose
     /// height should follow the pointer less closely than a hover does.
-    pub(super) fn anim_slower(&mut self, c: &mut Chrome, target: f32, factor: f32) -> f32 {
+    pub(super) fn anim_motion(
+        &mut self,
+        c: &mut Chrome,
+        target: f32,
+        motion: crate::motion::Motion,
+    ) -> f32 {
         let slot = c.next_slot();
-        self.ctx.animate_slower(c.id, slot, target, factor)
+        self.ctx.animate_with(c.id, slot, target, motion)
     }
 
     /// Fades a slot in or out: a hover, a press, a focus ring of the widget's own.

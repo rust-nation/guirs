@@ -3,6 +3,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::fmt::Display;
+use std::hash::Hash;
 use std::ops::RangeInclusive;
 
 use guirs_render::Rect;
@@ -289,6 +290,10 @@ documented! {
         column_widths: Option<&'u mut Vec<f32>>,
         empty: Option<EmptySlot<'u, 'a>>,
         setup: ScrollSetup,
+        /// Rows are scoped by their key; `None` keys by index.
+        key: Option<Box<dyn Fn(Id, usize) -> Id + 'u>>,
+        /// Rows for which this returns true are shown dimmed and ignore clicks.
+        off: Option<Box<dyn Fn(usize) -> bool + 'u>>,
     }
 }
 
@@ -313,6 +318,8 @@ impl<'a> Ui<'a> {
                 column_widths: None,
                 empty: None,
                 setup: ScrollSetup::default(),
+                key: None,
+                off: None,
             }
         }
     }
@@ -421,6 +428,23 @@ impl<'u, 'a> Table<'u, 'a> {
         }
     }
 
+    documented! {
+        "Names each row by something that stays with it, such as a file's path, for rows that come\nand go. A row's state, such as keyboard focus, stays with the row when rows above it are\nadded or removed.\n\nKeys differ between rows."; "# let names = [\"Alpha\", \"Beta\"];"; "let columns = [TableColumn::new(\"Name\")];\nui.table(&columns, names.len()).row_key(|row| names[row]).show(|row, i| {\n    row.text(names[i]);\n});";
+        pub fn row_key<K: Hash + 'u>(mut self, key: impl Fn(usize) -> K + 'u) -> Self {
+            let key = Box::new(key);
+            self.key = Some(Box::new(move |table: Id, index| table.with(("key", key(index)))));
+            self
+        }
+    }
+
+    mut_method! {
+        (mut self); doc "Rows for which `off` returns true are shown dimmed and ignore clicks, activation and\nthe keyboard."; setup "# let names = [\"Alpha\", \"Beta\"];"; ex "let columns = [TableColumn::new(\"Name\")];\nui.table(&columns, names.len()).disabled_rows(|row| row == 1).show(|row, i| {\n    row.text(names[i]);\n});";
+        disabled_rows(off: impl Fn(usize) -> bool + 'u) {
+            self.off = Some(Box::new(off));
+            self
+        }
+    }
+
     mut_method! {
         (mut self); doc "Binds the sort; `None` means unsorted.\n\n[Sortable](TableColumn::sortable) headers become buttons that change it. The table does not\nreorder rows: declare them sorted when [`TableResponse::sort_changed`] is true."; setup "# let mut sizes = vec![30_u64, 10, 20];\n# let mut sort = Some(Sort::ascending(0));"; ex "let columns = [TableColumn::new(\"Size\").sortable()];\nlet table = ui.table(&columns, sizes.len()).sort(&mut sort).show(|row, i| {\n    row.text(sizes[i]);\n});\nif table.sort_changed() {\n    match sort {\n        Some(sort) => sizes.sort_by(|a, b| sort.order(a.cmp(b))),\n        None => {} // Back to the original order.\n    }\n}";
         sort(sort: &'u mut Option<Sort>) {
@@ -445,6 +469,8 @@ impl<'u, 'a> Table<'u, 'a> {
                 mut column_widths,
                 empty,
                 setup,
+                key,
+                off,
             } = self;
             let theme = ui.ctx.theme;
             let table = ui.next_id(Kind::Table);
@@ -594,20 +620,21 @@ impl<'u, 'a> Table<'u, 'a> {
                     let shown = Rows {
                         count: rows,
                         height: RowHeight::Fixed(row_height),
-                        key: None,
+                        key: key.as_deref().map(|k| k as &dyn Fn(Id, usize) -> Id),
                         stick_to_end: false,
                         sideways: Some((table, content_width(columns, &widths))),
                     };
                     ui.virtual_list(shown, list, setup, false, |ui, index| {
                         let id = ui.next_id(Kind::Row);
                         let hit = ui.respond(id);
-                        if hit.clicked {
+                        let off_row = off.as_ref().is_some_and(|f| f(index));
+                        if hit.clicked && !off_row {
                             clicked = Some(index);
                         }
-                        if hit.double_clicked() {
+                        if hit.double_clicked() && !off_row {
                             activated = Some(index);
                         }
-                        if hit.secondary_clicked {
+                        if hit.secondary_clicked && !off_row {
                             secondary = Some(index);
                         }
                         if hit.hovered {
@@ -618,7 +645,7 @@ impl<'u, 'a> Table<'u, 'a> {
                         response.merge_clicks(&hit);
                         response.secondary_clicked |= hit.secondary_clicked;
                         response.middle_clicked |= hit.middle_clicked;
-                        if !disabled && ui.ctx.input.pressed && ui.ctx.hot == Some(id) {
+                        if !disabled && !off_row && ui.ctx.input.pressed && ui.ctx.hot == Some(id) {
                             (ui.ctx.focus, ui.ctx.focus_claimed) = (Some(table), true);
                             ui.ctx.focus_visible = false;
                         }
@@ -642,6 +669,7 @@ impl<'u, 'a> Table<'u, 'a> {
                                 column: 0,
                                 open: None,
                                 hit,
+                                total_columns: columns.len(),
                             };
                             row(&mut cells, index);
                             cells.finish();
@@ -649,6 +677,9 @@ impl<'u, 'a> Table<'u, 'a> {
                         ui.ctx.tree.close();
                         let access = ui.describe(id, node, accesskit::Role::Row);
                         access.selected = Some(on);
+                        access.disabled = off_row;
+                        access.position_in_set = Some(index + 1);
+                        access.size_of_set = Some(rows);
                     });
                 }
             });
@@ -970,11 +1001,15 @@ documented! {
     pub struct TableRow<'r, 'a> {
         ui: &'r mut Ui<'a>,
         columns: &'r [TableColumn<'r>],
-        /// Negative means never dragged. May be empty without resizable columns.
+        /// Current column index (0-based).
         widths: &'r [f32],
         column: usize,
-        open: Option<(Id, [u32; KINDS])>,
+        /// (cell id, cell node, row id, [text, cell, column title]) counts when a cell is open.
+        open: Option<(Id, u32, Id, [u32; KINDS])>,
+        /// Response of the hit test on the row.
         hit: Response,
+        /// Total number of columns.
+        total_columns: usize,
     }
 }
 
@@ -1019,16 +1054,20 @@ impl<'a> TableRow<'_, 'a> {
         self.column += 1;
         let ui = &mut *self.ui;
         let id = ui.next_id(Kind::Container);
-        ui.open(column.cell(width), Content::Box);
-        self.open = Some((ui.parent, ui.counts));
+        let node = ui.open(column.cell(width), Content::Box);
+        self.open = Some((id, node, ui.parent, ui.counts));
         (ui.parent, ui.counts) = (id, [0; KINDS]);
     }
 
     fn close_cell(&mut self) {
-        if let Some((parent, counts)) = self.open.take() {
+        if let Some((cell_id, node, row_id, counts)) = self.open.take() {
             let ui = &mut *self.ui;
             ui.ctx.tree.close();
-            (ui.parent, ui.counts) = (parent, counts);
+            (ui.parent, ui.counts) = (row_id, counts);
+            // Add Cell role with position_in_set/size_of_set
+            let access = ui.describe(cell_id, node, accesskit::Role::Cell);
+            access.position_in_set = Some(self.column);
+            access.size_of_set = Some(self.total_columns);
         }
     }
 

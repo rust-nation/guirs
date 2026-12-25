@@ -12,7 +12,7 @@ use crate::draw::canvas::{Canvas, IRect, Scratch, Wall};
 use crate::draw::frame::Pending;
 use crate::geometry::{pixel, pixel_round};
 use crate::parallel;
-use crate::present::{self, Presenter};
+use crate::present::{self, Presenter, RenderBackend};
 use crate::region::Region;
 use crate::text::Metrics;
 use crate::text::font::Fonts;
@@ -464,7 +464,21 @@ impl Renderer {
         background: Color,
         fonts: FontSystem,
     ) -> Result<Renderer, Error> {
-        let presenter = Presenter::new(&window).map_err(Error::Surface)?;
+        Self::with_font_system_and_backend(window, background, fonts, RenderBackend::Auto)
+    }
+
+    /// Like [`Self::with_font_system`], choosing the presentation [`RenderBackend`].
+    ///
+    /// # Errors
+    ///
+    /// When the platform's presentation buffer cannot be created.
+    pub fn with_font_system_and_backend(
+        window: Arc<Window>,
+        background: Color,
+        fonts: FontSystem,
+        backend: RenderBackend,
+    ) -> Result<Renderer, Error> {
+        let presenter = Presenter::new_with_backend(&window, backend).map_err(Error::Surface)?;
         let scale = window.scale_factor() as f32;
         Ok(Self::with_target(
             Target::Window(window, presenter),
@@ -472,6 +486,21 @@ impl Renderer {
             scale,
             background,
         ))
+    }
+
+    /// Like [`Self::new`], choosing the presentation [`RenderBackend`].
+    ///
+    /// # Errors
+    ///
+    /// When no usable font is found or the platform's presentation buffer cannot be created.
+    pub fn new_with_backend(
+        window: Arc<Window>,
+        background: Color,
+        fonts: &FontSet,
+        backend: RenderBackend,
+    ) -> Result<Renderer, Error> {
+        let fonts = FontSystem::new(fonts)?;
+        Self::with_font_system_and_backend(window, background, fonts, backend)
     }
 
     /// Returns the fonts and glyph cache: what measures text outside a frame, and what a

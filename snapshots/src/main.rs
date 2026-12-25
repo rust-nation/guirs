@@ -6,9 +6,9 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-#[path = "../../guirs/examples/common/catalog.rs"]
+#[path = "../../guirs/stories/common/catalog.rs"]
 mod catalog;
-#[path = "../../guirs/examples/common/gallery.rs"]
+#[path = "../../guirs/stories/common/gallery.rs"]
 mod gallery;
 #[path = "../../assets/fonts.rs"]
 mod web_fonts;
