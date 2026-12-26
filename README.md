@@ -1,8 +1,5 @@
 <div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
-    <img src="docs/images/logo.svg" width="72" alt="GUIRS">
-  </picture>
+  <img src="docs/images/icon-256.png" width="96" alt="GUIRS">
   <h1>GUIRS</h1>
   <p>Native desktop apps in Rust, rendered on the CPU.</p>
   <p>
