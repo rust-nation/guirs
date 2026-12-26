@@ -19,7 +19,7 @@ use std::collections::hash_map::Entry;
 
 use catalog::{Alone, Catalog};
 use guirs::{
-    App, Appearance, Color, Frame, IconCategory, Locale, Options, Rect, Theme, Ui, Waker, Window,
+    App, Appearance, Color, Frame, IconCategory, Options, Rect, Theme, Ui, Waker, Window,
 };
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -113,10 +113,7 @@ pub fn start(host: String) {
 /// Opens a window in `canvas` for `shown`, calling `shown_call` after its first frame.
 fn open(canvas: &str, shown: Shown, call: js_sys::Function) {
     let window = Window::named(canvas);
-    let mut options = Options::new("").canvas(canvas);
-    if let Shown::Tall { chinese: true, .. } = shown {
-        options = options.locale(Locale::zh_cn());
-    }
+    let options = Options::new("").canvas(canvas);
     PAGE.with_borrow_mut(|page| {
         page.windows.insert(window, (shown, Some(call)));
         page.opening.push((window, on_page(options, page.dark)));

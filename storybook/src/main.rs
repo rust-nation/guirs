@@ -207,6 +207,98 @@ enum PanelTab {
     Docs,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct ResponsiveLayout {
+    window_w: f32,
+    window_h: f32,
+    /// True when the sidebar collapses into a toggleable panel instead of sitting inline.
+    compact_nav: bool,
+    /// True when the toolbar wraps controls cleanly onto multiple rows.
+    compact_toolbar: bool,
+    /// Width of the inline sidebar when shown.
+    sidebar_w: f32,
+    /// Available horizontal width for the main content pane.
+    content_w: f32,
+    /// Height budget for the collapsible navigation panel on narrow windows.
+    nav_drawer_h: f32,
+    /// Padding around the stage scroll area.
+    stage_pad: f32,
+    /// Padding inside the story card.
+    card_pad: f32,
+    /// Horizontal padding inside the addon panel.
+    panel_pad_x: f32,
+    /// Minimum, maximum, and clamped height for the resizable stage split.
+    stage_min_h: f32,
+    stage_max_h: f32,
+    stage_height: f32,
+    /// Maximum allowed width for the story card, clamped to the visible stage.
+    stage_card_max_w: Option<f32>,
+}
+
+impl ResponsiveLayout {
+    fn compute(
+        window_w: f32,
+        window_h: f32,
+        sidebar_open: bool,
+        desired_stage_h: f32,
+        viewport: Viewport,
+    ) -> Self {
+        let window_w = window_w.max(320.0);
+        let window_h = window_h.max(360.0);
+        let compact_nav = window_w < 860.0;
+        let compact_toolbar = window_w < 1080.0;
+        let sidebar_w = if compact_nav {
+            window_w
+        } else if window_w < 1100.0 {
+            216.0
+        } else {
+            248.0
+        };
+        let inline_sidebar_w = if !compact_nav && sidebar_open {
+            sidebar_w
+        } else {
+            0.0
+        };
+        let content_w = (window_w - inline_sidebar_w).max(240.0);
+
+        let (stage_pad, card_pad, panel_pad_x) = if content_w < 520.0 {
+            (12.0, 14.0, 10.0)
+        } else if content_w < 760.0 {
+            (18.0, 20.0, 14.0)
+        } else {
+            (28.0, 28.0, 16.0)
+        };
+
+        let toolbar_est_h = if compact_toolbar { 92.0 } else { 48.0 };
+        let body_h = (window_h - toolbar_est_h).max(200.0);
+        let nav_drawer_h = (body_h * 0.55).clamp(180.0, 360.0);
+        let stage_min_h = (body_h * 0.28).clamp(110.0, 180.0);
+        let panel_min_h = (body_h * 0.22).clamp(110.0, 180.0);
+        let stage_max_h = (body_h - panel_min_h).max(stage_min_h + 1.0);
+        let stage_height = desired_stage_h.clamp(stage_min_h, stage_max_h);
+
+        let inner_stage_w = (content_w - stage_pad * 2.0).max(160.0);
+        let stage_card_max_w = viewport.max_width().map(|w| w.min(inner_stage_w));
+
+        Self {
+            window_w,
+            window_h,
+            compact_nav,
+            compact_toolbar,
+            sidebar_w,
+            content_w,
+            nav_drawer_h,
+            stage_pad,
+            card_pad,
+            panel_pad_x,
+            stage_min_h,
+            stage_max_h,
+            stage_height,
+            stage_card_max_w,
+        }
+    }
+}
+
 struct Storybook {
     selected: StoryId,
     search: String,
@@ -218,6 +310,8 @@ struct Storybook {
     base_color: BaseColor,
     accent: Color,
     compact: bool,
+    sidebar_open: bool,
+    nav_drawer_open: bool,
     panel_open: bool,
     panel_tab: PanelTab,
     stage_height: f32,
@@ -248,9 +342,11 @@ impl Storybook {
             base_color: BaseColor::Zinc,
             accent: ACCENTS[0].0,
             compact: false,
+            sidebar_open: true,
+            nav_drawer_open: false,
             panel_open: true,
             panel_tab: PanelTab::Controls,
-            stage_height: 500.0,
+            stage_height: 460.0,
             copied_notice: false,
             #[cfg(feature = "reload")]
             reload_count: 0,
@@ -343,101 +439,158 @@ impl Storybook {
         }
     }
 
-    fn sidebar(&mut self, ui: &mut Ui<'_>) {
+    fn sidebar_contents(&mut self, ui: &mut Ui<'_>, close_on_select: bool) {
         let query = self.search.trim().to_ascii_lowercase();
         let all = Story::ALL;
+
+        ui.column()
+            .w_fill()
+            .px(14)
+            .pt(14)
+            .pb(10)
+            .gap(10)
+            .children(|ui| {
+                ui.row().w_fill().items_center().gap(8).children(|ui| {
+                    ui.badge("SB").primary();
+                    ui.heading("Storybook");
+                    ui.spacer();
+                    ui.badge(format_args!("{}", all.len()));
+                });
+                ui.text_input(&mut self.search)
+                    .placeholder("Filter stories...")
+                    .w_fill()
+                    .small();
+            });
+
+        ui.separator();
+
+        ui.scroll().fill().px(8).py(6).gap(1).children(|ui| {
+            let mut shown_any = false;
+            let mut last_category = "";
+            for story in all {
+                if !query.is_empty() {
+                    let hay = format!(
+                        "{} {} {} {}",
+                        story.category, story.component, story.name, story.slug
+                    )
+                    .to_ascii_lowercase();
+                    if !hay.contains(&query) {
+                        continue;
+                    }
+                }
+                shown_any = true;
+                if story.category != last_category {
+                    last_category = story.category;
+                    ui.sidebar_label(story.category);
+                }
+                let label = if story.name == "Variants" || story.name == "Default" {
+                    story.component.to_owned()
+                } else {
+                    format!("{} · {}", story.component, story.name)
+                };
+                if ui
+                    .sidebar_item(&mut self.selected, story.id, &label)
+                    .icon(category_icon(story.category))
+                    .changed()
+                {
+                    self.copied_notice = false;
+                    if close_on_select {
+                        self.nav_drawer_open = false;
+                    }
+                    self.actions.push(
+                        "story/select",
+                        format!("{} / {}", story.component, story.name),
+                    );
+                }
+            }
+            if !shown_any {
+                ui.column().w_fill().py(24).children(|ui| {
+                    ui.empty("No matching stories");
+                });
+            }
+        });
+    }
+
+    fn sidebar(&mut self, ui: &mut Ui<'_>, layout: ResponsiveLayout) {
         let theme = ui.theme();
         let divider = theme.border;
 
         ui.column()
-            .w(248)
+            .w(layout.sidebar_w)
             .h_fill()
             .bg(theme.surface)
             .border_r(1.0, divider)
             .children(|ui| {
-                ui.column()
-                    .w_fill()
-                    .px(14)
-                    .pt(14)
-                    .pb(10)
-                    .gap(10)
-                    .children(|ui| {
-                        ui.row().w_fill().items_center().gap(8).children(|ui| {
-                            ui.badge("SB").primary();
-                            ui.heading("Storybook");
-                            ui.spacer();
-                            ui.badge(format_args!("{}", all.len()));
-                        });
-                        ui.text_input(&mut self.search)
-                            .placeholder("Filter stories...")
-                            .w_fill()
-                            .small();
-                    });
-
-                ui.separator();
-
-                ui.scroll().fill().px(8).py(6).gap(1).children(|ui| {
-                    let mut shown_any = false;
-                    let mut last_category = "";
-                    for story in all {
-                        if !query.is_empty() {
-                            let hay = format!(
-                                "{} {} {} {}",
-                                story.category, story.component, story.name, story.slug
-                            )
-                            .to_ascii_lowercase();
-                            if !hay.contains(&query) {
-                                continue;
-                            }
-                        }
-                        shown_any = true;
-                        if story.category != last_category {
-                            last_category = story.category;
-                            ui.sidebar_label(story.category);
-                        }
-                        let label = if story.name == "Variants" || story.name == "Default" {
-                            story.component.to_owned()
-                        } else {
-                            format!("{} · {}", story.component, story.name)
-                        };
-                        if ui
-                            .sidebar_item(&mut self.selected, story.id, &label)
-                            .icon(category_icon(story.category))
-                            .changed()
-                        {
-                            self.copied_notice = false;
-                            self.actions.push(
-                                "story/select",
-                                format!("{} / {}", story.component, story.name),
-                            );
-                        }
-                    }
-                    if !shown_any {
-                        ui.column().w_fill().py(24).children(|ui| {
-                            ui.empty("No matching stories");
-                        });
-                    }
-                });
+                self.sidebar_contents(ui, false);
             });
     }
 
-    fn toolbar(&mut self, ui: &mut Ui<'_>, story: &Story) {
+    fn nav_drawer(&mut self, ui: &mut Ui<'_>, layout: ResponsiveLayout) {
         let theme = ui.theme();
         let divider = theme.border;
 
+        ui.column()
+            .w_fill()
+            .h(layout.nav_drawer_h)
+            .bg(theme.surface)
+            .border_b(1.0, divider)
+            .children(|ui| {
+                self.sidebar_contents(ui, true);
+            });
+    }
+
+    fn toolbar(&mut self, ui: &mut Ui<'_>, story: &Story, layout: ResponsiveLayout) {
+        let theme = ui.theme();
+        let divider = theme.border;
+        let pad_x = if layout.content_w < 520.0 { 10 } else { 16 };
+
         ui.row()
             .w_fill()
-            .px(16)
+            .flex_wrap()
+            .px(pad_x)
             .py(8)
             .gap(8)
             .items_center()
             .bg(theme.surface)
             .border_b(1.0, divider)
             .children(|ui| {
+                if layout.compact_nav {
+                    if ui
+                        .button("Stories")
+                        .icon(IconName::Menu)
+                        .small()
+                        .outline()
+                        .clicked()
+                    {
+                        self.nav_drawer_open = !self.nav_drawer_open;
+                    }
+                } else {
+                    let nav_icon = if self.sidebar_open {
+                        IconName::Sidebar
+                    } else {
+                        IconName::SidebarCollapsed
+                    };
+                    if ui
+                        .button("Toggle sidebar")
+                        .icon(nav_icon)
+                        .icon_only()
+                        .small()
+                        .ghost()
+                        .tooltip("Toggle sidebar")
+                        .clicked()
+                    {
+                        self.sidebar_open = !self.sidebar_open;
+                    }
+                }
+
                 ui.breadcrumb().children(|b| {
-                    b.item(story.category);
+                    if !layout.compact_toolbar {
+                        b.item(story.category);
+                    }
                     b.item(story.component);
-                    b.item(story.name);
+                    if layout.content_w >= 520.0 {
+                        b.item(story.name);
+                    }
                 });
 
                 #[cfg(feature = "reload")]
@@ -450,7 +603,9 @@ impl Storybook {
                     }
                 }
 
-                ui.spacer();
+                if !layout.compact_toolbar {
+                    ui.spacer();
+                }
 
                 ui.select(&mut self.viewport, &Viewport::ALL).small();
                 ui.select(&mut self.stage_bg, &StageBackground::ALL).small();
@@ -554,23 +709,30 @@ impl Storybook {
             });
     }
 
-    fn stage(&mut self, ui: &mut Ui<'_>, story: &Story) {
+    fn stage(&mut self, ui: &mut Ui<'_>, story: &Story, layout: ResponsiveLayout) {
         let theme = ui.theme();
         let bg = self.stage_bg.color(&theme);
-        let max_w = self.viewport.max_width();
+        let stage_pad = layout.stage_pad;
+        let card_pad = layout.card_pad;
+        let max_w = layout.stage_card_max_w;
 
-        ui.scroll().fill().bg(bg).p(28).children(|ui| {
+        ui.scroll().fill().bg(bg).p(stage_pad).children(|ui| {
             let draw_card = |ui: &mut Ui<'_>, state: &mut StoryState, actions: &mut ActionLog| {
                 ui.column().w_fill().gap(10).children(|ui| {
-                    ui.row().w_fill().items_center().gap(8).children(|ui| {
-                        ui.badge(story.component);
-                        ui.text(story.name).muted();
-                        ui.spacer();
-                        if max_w.is_some() {
-                            ui.badge(self.viewport.label()).primary();
-                        }
-                    });
-                    ui.card().w_fill().p(28).children(|ui| {
+                    ui.row()
+                        .w_fill()
+                        .flex_wrap()
+                        .items_center()
+                        .gap(8)
+                        .children(|ui| {
+                            ui.badge(story.component);
+                            ui.text(story.name).muted();
+                            ui.spacer();
+                            if max_w.is_some() {
+                                ui.badge(self.viewport.label()).primary();
+                            }
+                        });
+                    ui.card().w_fill().p(card_pad).children(|ui| {
                         call_render_story(story.id, ui, state, actions);
                     });
                 });
@@ -578,12 +740,12 @@ impl Storybook {
 
             if let Some(w) = max_w {
                 ui.row().w_fill().center().children(|ui| {
-                    ui.column().w(w).children(|ui| {
+                    ui.column().w_fill().max_w(w).children(|ui| {
                         draw_card(ui, &mut self.state, &mut self.actions);
                     });
                 });
             } else if self.centered {
-                ui.row().w_fill().center().py(16).children(|ui| {
+                ui.row().w_fill().center().py(12).children(|ui| {
                     ui.column().w_fill().max_w(820).children(|ui| {
                         draw_card(ui, &mut self.state, &mut self.actions);
                     });
@@ -594,9 +756,10 @@ impl Storybook {
         });
     }
 
-    fn addon_panel(&mut self, ui: &mut Ui<'_>, story: &Story) {
+    fn addon_panel(&mut self, ui: &mut Ui<'_>, story: &Story, layout: ResponsiveLayout) {
         let theme = ui.theme();
         let divider = theme.border;
+        let pad_x = layout.panel_pad_x;
         let mut tab_idx = match self.panel_tab {
             PanelTab::Controls => 0,
             PanelTab::Actions => 1,
@@ -616,8 +779,10 @@ impl Storybook {
             .children(|ui| {
                 ui.row()
                     .w_fill()
-                    .px(16)
+                    .flex_wrap()
+                    .px(pad_x)
                     .py(6)
+                    .gap(8)
                     .items_center()
                     .border_b(1.0, divider)
                     .children(|ui| {
@@ -655,7 +820,7 @@ impl Storybook {
                         }
                     });
 
-                ui.scroll().fill().px(16).py(12).gap(8).children(|ui| {
+                ui.scroll().fill().px(pad_x).py(12).gap(8).children(|ui| {
                     match self.panel_tab {
                         PanelTab::Controls => {
                             call_render_controls(
@@ -703,22 +868,38 @@ impl App for Storybook {
         self.poll_reload(ui);
         self.apply_theme(ui);
         let story = Story::get(self.selected);
+        let (window_w, window_h) = ui.window_size();
+        // Top-level responsive layout calculation shared by every region.
+        let layout = ResponsiveLayout::compute(
+            window_w,
+            window_h,
+            self.sidebar_open,
+            self.stage_height,
+            self.viewport,
+        );
 
-        ui.row().fill().children(|ui| {
-            self.sidebar(ui);
+        ui.row().flex_nowrap().fill().children(|ui| {
+            if !layout.compact_nav && self.sidebar_open {
+                self.sidebar(ui, layout);
+            }
             ui.column().fill().children(|ui| {
-                self.toolbar(ui, story);
+                self.toolbar(ui, story, layout);
+                if layout.compact_nav && self.nav_drawer_open {
+                    self.nav_drawer(ui, layout);
+                }
                 if self.panel_open {
-                    let mut stage_height = self.stage_height;
+                    let mut stage_height = layout.stage_height;
                     ui.resizable(&mut stage_height)
                         .vertical()
-                        .min(180)
-                        .max(720)
-                        .first(|ui| self.stage(ui, story))
-                        .second(|ui| self.addon_panel(ui, story));
-                    self.stage_height = stage_height;
+                        .min(layout.stage_min_h)
+                        .max(layout.stage_max_h)
+                        .first(|ui| self.stage(ui, story, layout))
+                        .second(|ui| self.addon_panel(ui, story, layout));
+                    if (stage_height - layout.stage_height).abs() > 0.5 {
+                        self.stage_height = stage_height;
+                    }
                 } else {
-                    self.stage(ui, story);
+                    self.stage(ui, story, layout);
                 }
             });
         });
@@ -750,9 +931,224 @@ fn main() -> Result<(), guirs::Error> {
     let (initial, backend) = parse_args();
     let options = Options::new("GUIRS Storybook")
         .size(1280, 840)
-        .min_size(820, 560)
+        .min_size(360, 420)
         .backend(backend);
     let mut app = Storybook::new(initial);
     app.start_watcher();
     guirs::run(options, app)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn desktop_1280x840_uses_inline_sidebar_and_full_toolbar() {
+        let l = ResponsiveLayout::compute(1280.0, 840.0, true, 460.0, Viewport::Full);
+        assert!(!l.compact_nav);
+        assert!(!l.compact_toolbar);
+        assert_eq!(l.sidebar_w, 248.0);
+        assert_eq!(l.content_w, 1032.0);
+        assert_eq!(l.stage_pad, 28.0);
+        assert_eq!(l.card_pad, 28.0);
+        assert_eq!(l.stage_height, 460.0);
+        assert_eq!(l.stage_card_max_w, None);
+    }
+
+    #[test]
+    fn laptop_1024x700_shrinks_sidebar_and_wraps_toolbar() {
+        let l = ResponsiveLayout::compute(1024.0, 700.0, true, 460.0, Viewport::Full);
+        assert!(!l.compact_nav);
+        assert!(l.compact_toolbar);
+        assert_eq!(l.sidebar_w, 216.0);
+        assert_eq!(l.content_w, 808.0);
+        assert!(l.stage_height >= l.stage_min_h && l.stage_height <= l.stage_max_h);
+    }
+
+    #[test]
+    fn tablet_768x900_collapses_nav_and_clamps_desktop_viewport() {
+        let l = ResponsiveLayout::compute(768.0, 900.0, true, 460.0, Viewport::Desktop);
+        assert!(l.compact_nav);
+        assert!(l.compact_toolbar);
+        assert_eq!(l.content_w, 768.0);
+        assert!(l.stage_card_max_w.unwrap() <= 768.0 - l.stage_pad * 2.0);
+    }
+
+    #[test]
+    fn mobile_390x844_uses_compact_padding_and_clamps_stage_card() {
+        let l = ResponsiveLayout::compute(390.0, 844.0, true, 460.0, Viewport::Tablet);
+        assert!(l.compact_nav);
+        assert_eq!(l.stage_pad, 12.0);
+        assert_eq!(l.card_pad, 14.0);
+        assert_eq!(l.stage_card_max_w, Some(366.0));
+    }
+
+    #[test]
+    fn short_window_clamps_stage_height_preserving_addon_panel() {
+        let l = ResponsiveLayout::compute(820.0, 560.0, true, 500.0, Viewport::Full);
+        let body_h = 560.0 - 92.0;
+        assert!(l.stage_height < body_h);
+        assert!(body_h - l.stage_height >= 100.0);
+    }
+
+    #[test]
+    fn image_story_renders_visible_pixels() {
+        use guirs::{Context, Offscreen};
+        struct ImgApp(StoryState, ActionLog);
+        impl App for ImgApp {
+            fn ui(&mut self, ui: &mut Ui<'_>) {
+                storybook_lib::render_story(StoryId::ImageStory, ui, &mut self.0, &mut self.1);
+            }
+        }
+        let mut renderer = Offscreen::new(400.0, 260.0, 2.0).unwrap();
+        let mut ctx = Context::new(Theme::dark());
+        let mut app = ImgApp(StoryState::default(), ActionLog::default());
+        ctx.frame(&mut renderer, &mut app);
+        let img = renderer.snapshot();
+        // Verify distinct blue image pixels are painted inside the bitmap region.
+        let blue_pixels = img
+            .pixels
+            .iter()
+            .filter(|&&p| {
+                let r = (p >> 16) & 0xff;
+                let g = (p >> 8) & 0xff;
+                let b = p & 0xff;
+                b > 180 && b > r + 50 && g > 80
+            })
+            .count();
+        assert!(
+            blue_pixels > 5000,
+            "expected ImageStory to draw visible blue bitmap pixels, found {blue_pixels}"
+        );
+    }
+
+    #[test]
+    fn all_stories_render_without_panic() {
+        use guirs::{Context, Offscreen};
+        struct AnyStory(StoryId, StoryState, ActionLog);
+        impl App for AnyStory {
+            fn ui(&mut self, ui: &mut Ui<'_>) {
+                storybook_lib::render_story(self.0, ui, &mut self.1, &mut self.2);
+                storybook_lib::render_controls(self.0, ui, &mut self.1, &mut self.2);
+                storybook_lib::render_docs(self.0, ui, &mut self.2);
+            }
+        }
+        let mut renderer = Offscreen::new(640.0, 480.0, 1.0).unwrap();
+        let mut ctx = Context::new(Theme::dark());
+        for story in Story::ALL {
+            let mut app = AnyStory(story.id, StoryState::default(), ActionLog::default());
+            ctx.frame(&mut renderer, &mut app);
+        }
+    }
+
+    #[test]
+    fn audit_stories_fit_inside_390px_mobile_width() {
+        use guirs::{Context, Offscreen};
+        struct MobileStory(StoryId, StoryState, ActionLog);
+        impl App for MobileStory {
+            fn ui(&mut self, ui: &mut Ui<'_>) {
+                ui.column().w(362).p(14).children(|ui| {
+                    storybook_lib::render_story(self.0, ui, &mut self.1, &mut self.2);
+                });
+            }
+        }
+        let mut renderer = Offscreen::new(390.0, 900.0, 1.0).unwrap();
+        let mut ctx = Context::new(Theme::dark());
+        let mut overflows = Vec::new();
+        for story in Story::ALL {
+            if story.id == StoryId::MarqueeStory {
+                // Marquee intentionally clips an overflowing scrolling track.
+                continue;
+            }
+            let mut app = MobileStory(story.id, StoryState::default(), ActionLog::default());
+            ctx.frame(&mut renderer, &mut app);
+            let max_x = ctx
+                .accessibility()
+                .nodes
+                .iter()
+                .filter_map(|(_, n)| n.bounds().map(|b| b.x1))
+                .fold(0.0_f64, f64::max);
+            if max_x > 363.0 {
+                overflows.push(format!("{}: max_x={max_x:.1}px (limit 362px)", story.slug));
+            }
+        }
+        assert!(
+            overflows.is_empty(),
+            "Mobile 390px overflows:\n  {}",
+            overflows.join("\n  ")
+        );
+    }
+
+    #[test]
+    fn input_group_and_otp_vertically_center_text() {
+        use guirs::{Context, Offscreen};
+        struct StoryApp(StoryId, StoryState, ActionLog);
+        impl App for StoryApp {
+            fn ui(&mut self, ui: &mut Ui<'_>) {
+                storybook_lib::render_story(self.0, ui, &mut self.1, &mut self.2);
+            }
+        }
+        let mut renderer = Offscreen::new(480.0, 200.0, 1.0).unwrap();
+        let mut ctx = Context::new(Theme::dark());
+
+        // InputGroup: "$" and ".00" must sit centered around y = control_height / 2 (16px).
+        let mut group = StoryApp(StoryId::InputGroupStory, StoryState::default(), ActionLog::default());
+        ctx.frame(&mut renderer, &mut group);
+        let nodes = ctx.accessibility().nodes;
+        let dollar = nodes
+            .iter()
+            .find_map(|(_, n)| (n.value() == Some("$")).then_some(n.bounds()).flatten())
+            .expect("prefix '$' node");
+        let cy = (dollar.y0 + dollar.y1) / 2.0;
+        assert!(
+            (cy - 17.0).abs() < 3.0,
+            "InputGroup '$' not vertically centered: bounds={dollar:?}, cy={cy}"
+        );
+
+        // InputOtp: digit "4" must sit centered inside the 44px-tall slot (cy ~ 22px).
+        let mut otp = StoryApp(StoryId::InputOtpStory, StoryState::default(), ActionLog::default());
+        ctx.frame(&mut renderer, &mut otp);
+        let nodes = ctx.accessibility().nodes;
+        let digit = nodes
+            .iter()
+            .find_map(|(_, n)| (n.value() == Some("4")).then_some(n.bounds()).flatten())
+            .expect("OTP digit '4' node");
+        let cy = (digit.y0 + digit.y1) / 2.0;
+        assert!(
+            (cy - 22.0).abs() < 3.0,
+            "InputOtp '4' not vertically centered: bounds={digit:?}, cy={cy}"
+        );
+    }
+
+    #[test]
+    fn audit_all_stories_draw_visible_content() {
+        use guirs::{Context, Offscreen};
+        struct StoryApp(StoryId, StoryState, ActionLog);
+        impl App for StoryApp {
+            fn ui(&mut self, ui: &mut Ui<'_>) {
+                ui.column().w_fill().p(16).children(|ui| {
+                    storybook_lib::render_story(self.0, ui, &mut self.1, &mut self.2);
+                });
+            }
+        }
+        let mut renderer = Offscreen::new(560.0, 320.0, 1.0).unwrap();
+        let mut ctx = Context::new(Theme::dark());
+        let bg = Theme::dark().background;
+        let bg_u32 = ((bg.r as u32) << 16) | ((bg.g as u32) << 8) | (bg.b as u32);
+        let mut suspicious = Vec::new();
+        for story in Story::ALL {
+            let mut app = StoryApp(story.id, StoryState::default(), ActionLog::default());
+            ctx.frame(&mut renderer, &mut app);
+            let img = renderer.snapshot();
+            let non_bg = img.pixels.iter().filter(|&&p| (p & 0x00ff_ffff) != bg_u32).count();
+            if non_bg < 100 {
+                suspicious.push(format!("{}: only {non_bg} non-bg pixels", story.slug));
+            }
+        }
+        assert!(
+            suspicious.is_empty(),
+            "Blank or nearly empty stories:\n  {}",
+            suspicious.join("\n  ")
+        );
+    }
 }

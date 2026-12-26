@@ -353,10 +353,14 @@ impl Widget for TextInput<'_> {
         };
         let metrics = ui.renderer.font_system().metrics(face);
         let line = (metrics.ascent + metrics.descent).ceil();
-        let pad = (
-            control.padding(&theme) * 10.0 / 14.0,
-            ((control.height(&theme) - line) / 2.0).max(2.0),
-        );
+        let pad_x = match control {
+            Size::Small => theme.spacing * 1.25,
+            Size::Medium => theme.spacing * 1.5,
+            Size::Large => theme.spacing * 2.0,
+        }
+        .round()
+        .max(10.0);
+        let pad = (pad_x, ((control.height(&theme) - line) / 2.0).max(2.0));
         let pad = if unframed { (0.0, 0.0) } else { pad };
         let multiline = rows.is_some();
         let tall = tall.filter(|_| multiline);
@@ -650,7 +654,7 @@ impl Widget for TextInput<'_> {
         let muted = theme.muted_foreground;
         let glyph = size + 2.0;
         if grouped {
-            let outer = ui.open(framed(Style::row().gap(theme.spacing * 0.75)), Content::Box);
+            let outer = ui.open(framed(Style::row().gap(theme.spacing)), Content::Box);
             if !disabled {
                 ui.ctx.widgets.push((group, outer));
             }

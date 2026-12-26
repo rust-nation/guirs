@@ -10,6 +10,9 @@ use std::process::ExitCode;
 mod catalog;
 #[path = "../../guirs/stories/common/gallery.rs"]
 mod gallery;
+#[allow(dead_code)]
+#[path = "../../guirs/stories/storybook/stories.rs"]
+mod stories;
 #[path = "../../assets/fonts.rs"]
 mod web_fonts;
 
@@ -394,7 +397,6 @@ fn render_menu_bar() {
             motion: 0.0,
             ..theme
         });
-        ctx.set_locale(guirs::Locale::zh_cn());
         let mut app = gallery::Gallery::default();
         ctx.frame(&mut renderer, &mut app);
         let nodes = ctx.accessibility().nodes;
@@ -723,8 +725,107 @@ fn render_latin() {
     println!("{}", save(&renderer, "latin.png").display());
 }
 
+fn render_storybook() {
+    use stories::{ActionLog, Story, StoryId, StoryState};
+
+    struct Sheet {
+        items: &'static [StoryId],
+        states: Vec<(StoryState, ActionLog)>,
+        card_w: f32,
+    }
+    impl App for Sheet {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            let t = ui.theme();
+            ui.column().w_fill().p(20).gap(16).bg(t.background).children(|ui| {
+                for (&id, (state, log)) in self.items.iter().zip(self.states.iter_mut()) {
+                    let story = Story::get(id);
+                    ui.column().w_fill().max_w(self.card_w).gap(8).children(|ui| {
+                        ui.row().flex_nowrap().gap(8).items_center().children(|ui| {
+                            ui.badge(story.component);
+                            ui.text(story.name).muted();
+                        });
+                        ui.card().w_fill().p(20).children(|ui| {
+                            stories::render_story(id, ui, state, log);
+                        });
+                    });
+                }
+            });
+        }
+    }
+
+    let sheets: [(&str, f32, f32, f32, &[StoryId]); 4] = [
+        (
+            "storybook-inputs-dark.png",
+            560.0,
+            780.0,
+            520.0,
+            &[
+                StoryId::InputGroupStory,
+                StoryId::InputOtpStory,
+                StoryId::TextInputStates,
+                StoryId::ExtrasStory,
+            ],
+        ),
+        (
+            "storybook-code-dark.png",
+            560.0,
+            960.0,
+            520.0,
+            &[
+                StoryId::CodeBlockStory,
+                StoryId::TraceStory,
+                StoryId::MarkerAndItemStory,
+                StoryId::ChatStory,
+            ],
+        ),
+        (
+            "storybook-nav-dark.png",
+            560.0,
+            980.0,
+            520.0,
+            &[
+                StoryId::CarouselStory,
+                StoryId::BarChartStory,
+                StoryId::CommandPaletteStory,
+                StoryId::QuestionnaireStory,
+            ],
+        ),
+        (
+            "storybook-media-dark.png",
+            560.0,
+            900.0,
+            520.0,
+            &[
+                StoryId::ImageStory,
+                StoryId::WaveformStory,
+                StoryId::CellsStory,
+                StoryId::ScriptsStory,
+            ],
+        ),
+    ];
+
+    for (name, w, h, card_w, items) in sheets {
+        let mut renderer = Offscreen::new(w, h, 2.0).unwrap();
+        let mut ctx = Context::new(Theme {
+            motion: 0.0,
+            ..Theme::dark()
+        });
+        let states = items
+            .iter()
+            .map(|_| (StoryState::default(), ActionLog::default()))
+            .collect();
+        let mut app = Sheet {
+            items,
+            states,
+            card_w,
+        };
+        ctx.frame(&mut renderer, &mut app);
+        println!("{}", save(&renderer, name).display());
+    }
+}
+
 /// The drawings, by name.
-const JOBS: [(&str, fn()); 13] = [
+const JOBS: [(&str, fn()); 14] = [
     ("hello", render_hello),
     ("gallery", render_gallery),
     ("catalog", render_catalog),
@@ -738,6 +839,7 @@ const JOBS: [(&str, fn()); 13] = [
     ("pickers", render_pickers),
     ("scripts", render_scripts),
     ("latin", render_latin),
+    ("storybook", render_storybook),
 ];
 
 fn main() -> ExitCode {

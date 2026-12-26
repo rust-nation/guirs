@@ -125,6 +125,8 @@ impl<'u, 'a> Container<'u, 'a> {
         h(height: impl Into<Sizing>) => ".h(48)";
         size(width: impl Into<Sizing>, height: impl Into<Sizing>) => ".size(240, 48)";
         w_fill() => ".w_fill()";
+        w_pct(fraction: f32) => ".w_pct(0.5)";
+        h_pct(fraction: f32) => ".h_pct(0.5)";
         w_fit() => ".w_fit()";
         h_fill() => ".h_fill()";
         h_fit() => ".h_fit()";
@@ -188,6 +190,7 @@ impl<'u, 'a> Container<'u, 'a> {
         flex_col() => ".flex_col()";
         flex_wrap() => ".flex_wrap().gap(4)";
         flex_nowrap() => ".flex_wrap().flex_nowrap()";
+        flex_none() => ".flex_none()";
         bg(color: Color) => ".bg(guirs::Color::hex(0xf4f4f5))";
         bg_gradient(gradient: Gradient) => ".bg_gradient(guirs::Gradient::linear(90.0, guirs::Color::hex(0xf4f4f5), guirs::Color::hex(0xe4e4e7)))";
         rounded(radius: impl Length) => ".rounded(6)";
@@ -906,9 +909,9 @@ impl Drop for Container<'_, '_> {
 
 impl<'a> Ui<'a> {
     documented! {
-        "A row, its children centered vertically."; "ui.row().gap(8).children(|ui| {\n    ui.text(\"Name\");\n    ui.button(\"Edit\");\n});";
+        "A row, its children centered vertically and wrapping when full. Call [`Container::flex_nowrap`] to keep children on one line."; "ui.row().gap(8).children(|ui| {\n    ui.text(\"Name\");\n    ui.button(\"Edit\");\n});";
         pub fn row(&mut self) -> Container<'_, 'a> {
-            Container::new(self, Style::row(), Mode::Plain)
+            Container::new(self, Style::row().flex_wrap(), Mode::Plain)
         }
     }
 

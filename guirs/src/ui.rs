@@ -17,7 +17,10 @@ mod color_picker;
 mod combobox;
 mod container;
 mod description_list;
+mod chat;
+mod code;
 mod extras;
+mod navigation;
 pub(crate) mod drag;
 mod editor;
 mod feedback;
@@ -72,7 +75,10 @@ pub use color_picker::ColorPicker;
 pub use combobox::Combobox;
 pub use container::Container;
 pub use description_list::{DescriptionItem, DescriptionList, DescriptionListUi};
+pub use chat::{Attachment, Bubble, InputGroup, InputOtp, Message};
+pub use code::{CodeBlock, Item, Marker, Trace};
 pub use extras::{Divider, Indicator, Join, Skeleton, Stat};
+pub use navigation::{BarChart, Carousel, CommandPalette, Questionnaire};
 pub use drag::DropTarget;
 pub use editor::Editor;
 pub use feedback::{Alert, Badge, Empty, Kbd, Spinner, Tone};
@@ -634,6 +640,27 @@ impl<'a> Ui<'a> {
         "Returns the window content size in logical pixels."; "let (width, _) = ui.window_size();\nui.text(if width < 480.0 { \"Narrow window\" } else { \"Wide window\" });";
         pub fn window_size(&self) -> (f32, f32) {
             self.renderer.logical_size()
+        }
+    }
+
+    documented! {
+        "Returns the active [`Breakpoint`](crate::Breakpoint) for the window width."; "use guirs::Breakpoint;\nlet compact = !ui.breakpoint().at_least(Breakpoint::Md);\n# let _ = compact;";
+        pub fn breakpoint(&self) -> crate::Breakpoint {
+            crate::Breakpoint::from_width(self.window_size().0)
+        }
+    }
+
+    documented! {
+        "Returns `true` when the window is narrower than `768px` (below [`Breakpoint::Md`](crate::Breakpoint::Md))."; "let stacked = ui.is_compact();\n# let _ = stacked;";
+        pub fn is_compact(&self) -> bool {
+            self.window_size().0 < crate::Breakpoint::Md.min_width()
+        }
+    }
+
+    documented! {
+        "Returns `true` when the window is narrower than `640px` (below [`Breakpoint::Sm`](crate::Breakpoint::Sm))."; "let phone = ui.is_mobile();\n# let _ = phone;";
+        pub fn is_mobile(&self) -> bool {
+            self.window_size().0 < crate::Breakpoint::Sm.min_width()
         }
     }
 

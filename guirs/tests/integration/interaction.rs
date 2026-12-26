@@ -699,7 +699,7 @@ impl App for Sheet {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         let (_, sheet) = ui.scroll().both_axes().w(200).h(100).children_with_response(|ui| {
             for row in 0..30 {
-                ui.row().children(|ui| {
+                ui.row().flex_nowrap().children(|ui| {
                     for column in 0..10 {
                         ui.text(format_args!("{row}:{column}")).w(60);
                     }

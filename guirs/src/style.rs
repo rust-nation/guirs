@@ -631,6 +631,59 @@ impl Default for Style {
     }
 }
 
+/// Responsive viewport breakpoints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Breakpoint {
+    /// Narrow phones (`< 640px`).
+    Xs,
+    /// Small screens (`>= 640px`).
+    Sm,
+    /// Tablets (`>= 768px`).
+    Md,
+    /// Laptops / small desktops (`>= 1024px`).
+    Lg,
+    /// Desktops (`>= 1280px`).
+    Xl,
+    /// Wide screens (`>= 1536px`).
+    Xxl,
+}
+
+impl Breakpoint {
+    /// Classifies a logical viewport width into its breakpoint.
+    pub fn from_width(width: f32) -> Breakpoint {
+        if width >= 1536.0 {
+            Breakpoint::Xxl
+        } else if width >= 1280.0 {
+            Breakpoint::Xl
+        } else if width >= 1024.0 {
+            Breakpoint::Lg
+        } else if width >= 768.0 {
+            Breakpoint::Md
+        } else if width >= 640.0 {
+            Breakpoint::Sm
+        } else {
+            Breakpoint::Xs
+        }
+    }
+
+    /// Returns the minimum logical width in pixels for this breakpoint.
+    pub const fn min_width(self) -> f32 {
+        match self {
+            Breakpoint::Xs => 0.0,
+            Breakpoint::Sm => 640.0,
+            Breakpoint::Md => 768.0,
+            Breakpoint::Lg => 1024.0,
+            Breakpoint::Xl => 1280.0,
+            Breakpoint::Xxl => 1536.0,
+        }
+    }
+
+    /// Returns `true` when this breakpoint is at least as wide as `other`.
+    pub const fn at_least(self, other: Breakpoint) -> bool {
+        self as u8 >= other as u8
+    }
+}
+
 impl Style {
     style_set! {
         "Returns a row, its children centered vertically."; "let style = Style::row();\nassert_eq!(style.cross, guirs::Align::Center);";
@@ -731,6 +784,20 @@ impl Style {
         "Takes the remaining width ([`Sizing::FILL`])."; "assert_eq!(Style::row().w_fill().width, guirs::Sizing::FILL);";
         pub fn w_fill(self) -> Style {
             self.w(Sizing::FILL)
+        }
+    }
+
+    style_set! {
+        "Sets width to a fraction of the parent's inner width (`0.0..=1.0`)."; "assert_eq!(Style::row().w_pct(0.5).width, guirs::Sizing::Percent(0.5));";
+        pub fn w_pct(self, fraction: f32) -> Style {
+            self.w(Sizing::Percent(fraction.clamp(0.0, 1.0)))
+        }
+    }
+
+    style_set! {
+        "Sets height to a fraction of the parent's inner height (`0.0..=1.0`)."; "assert_eq!(Style::column().h_pct(0.5).height, guirs::Sizing::Percent(0.5));";
+        pub fn h_pct(self, fraction: f32) -> Style {
+            self.h(Sizing::Percent(fraction.clamp(0.0, 1.0)))
         }
     }
 
@@ -1236,6 +1303,23 @@ impl Style {
         pub fn flex_nowrap(mut self) -> Style {
             self.wrap = false;
             self
+        }
+    }
+
+    style_set! {
+        "Grows along the container's main axis."; "assert_eq!(Style::row().flex_1().width, guirs::Sizing::FILL);";
+        pub fn flex_1(self) -> Style {
+            match self.direction {
+                Direction::Column => self.h_fill(),
+                _ => self.w_fill(),
+            }
+        }
+    }
+
+    style_set! {
+        "Prevents growing and fits content on both axes."; "assert_eq!(Style::row().w_fill().flex_none().width, guirs::Sizing::Fit);";
+        pub fn flex_none(self) -> Style {
+            self.w_fit().h_fit()
         }
     }
 

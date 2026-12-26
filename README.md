@@ -76,12 +76,12 @@ fn main() -> Result<(), guirs::Error> {
 
 | Group | Widgets |
 |---|---|
-| Text and display | Text, Icon, Image, Avatar, Badge, Alert, Kbd, Skeleton, Spinner, Progress, Empty |
-| Inputs and controls | Button, Toggle, Toggle Group, Checkbox, Radio, Switch, Slider, Range Slider, Color Picker, Number Input, Text Input, Textarea, Select, Combobox, Date Picker, Calendar, Tabs, Sidebar Item, Collapsible, Accordion |
-| Forms | Field, Form |
-| Data | List, Table, Tree |
-| Popups and menus | Popover, Dialog, Sheet, Drawer, Alert Dialog, Dropdown Menu, Context Menu, Menu Bar, Toast, Tooltip |
-| Layout | Row, Column, Flow, Grid, Stack, Available Width, Container, Card, Resizable, Scroll, Overlay, Separator, Spacer |
+| Text and display | Text, Icon, Image, Avatar, Badge, Alert, Kbd, Skeleton, Spinner, Progress, Empty, Stat, Indicator, Divider, Code Block, Marker, Item, Bubble, Message, Attachment |
+| Inputs and controls | Button, Toggle, Toggle Group, Checkbox, Radio, Switch, Slider, Range Slider, Color Picker, Number Input, Text Input, Textarea, Input Group, Input OTP, Select, Combobox, Date Picker, Calendar, Tabs, Sidebar Item, Collapsible, Accordion, Editor |
+| Forms and flows | Field, Form, Questionnaire, Steps, Trace |
+| Data and charts | List, Table, Tree, Bar Chart, Reorderable, Marquee |
+| Popups and menus | Popover, Dialog, Sheet, Drawer, Alert Dialog, Floating Panel, Command Palette, Dropdown Menu, Context Menu, Menu Bar, Toast, Tooltip |
+| Navigation and layout | Row, Column, Flow, Grid, Stack, Container, Card, Carousel, Resizable, Scroll, Join, Separator, Spacer, Breakpoint |
 | Custom drawing | Canvas, Custom |
 
 Each widget is shown live, with its code and options, at [guirs.io/components](https://guirs.io/components/). On the desktop, run the `catalog` example.
@@ -108,6 +108,55 @@ Project:
 - [Roadmap](https://guirs.io/guides/roadmap/): platform support and planned work
 - [Versioning](https://guirs.io/guides/versioning/): compatibility guarantees
 - [Changelog](CHANGELOG.md)
+
+## Component Showcase
+
+<p>
+  <img src="docs/images/storybook-inputs-dark.png" width="49%" alt="Input Group, Input OTP, TextInput, and Stat & Join">
+  <img src="docs/images/storybook-code-dark.png" width="49%" alt="Code Block, Trace, Marker & Item, and Bubble & Message">
+</p>
+<p>
+  <img src="docs/images/storybook-nav-dark.png" width="49%" alt="Carousel, Bar Chart, Command Palette, and Questionnaire">
+  <img src="docs/images/storybook-media-dark.png" width="49%" alt="RGBA Bitmap Image, Waveform, Cells, and multilingual script shaping">
+</p>
+
+## Rendering Backend (CPU or GPU)
+
+GUIRS draws frames on the CPU and presents them with `softbuffer` by default. Enable the optional `gpu` feature to present through `wgpu` (with automatic fallback to CPU if no compatible adapter is available):
+
+```toml
+[dependencies]
+guirs = { version = "0.3.0", features = ["gpu"] }
+```
+
+```rust
+use guirs::{Options, RenderBackend};
+
+let cpu = Options::new("My App").cpu();
+let gpu = Options::new("My App").gpu();
+let auto = Options::new("My App").backend(RenderBackend::Auto); // default
+```
+
+On Windows, the `gpu` feature defaults to DX12 when `WGPU_BACKEND` is unset. Override anytime with `WGPU_BACKEND=vulkan` or `WGPU_BACKEND=gl`.
+
+## Commands
+
+```bash
+# Build, test, and lint the workspace
+cargo build --workspace
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+
+# Interactive Storybook (68 stories, responsive layouts, live controls)
+cargo run -p guirs-storybook
+cargo run -p guirs-storybook -- --story code-block
+cargo run -p guirs-storybook --features gpu -- --gpu   # optional wgpu presenter
+cargo run -p guirs-storybook --features reload        # live hot-reloading
+
+# Render visual snapshot sheets to target/snapshots/
+cargo run -p guirs-snapshots -- storybook
+cargo run -p guirs-snapshots -- gallery menu-bar chinese
+```
 
 ## Examples
 

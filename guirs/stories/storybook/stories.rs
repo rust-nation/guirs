@@ -1,6 +1,6 @@
 //! Story catalog, interactive state, live controls, action log, and docs for the Storybook app.
 
-use guirs::{Color, Date, IconName, Motion, Shortcut, Sort, TableColumn, Time, Tone, Ui};
+use guirs::{Bitmap, Color, Date, IconName, Motion, Shortcut, Sort, TableColumn, Time, Tone, Ui};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StoryId {
@@ -57,6 +57,30 @@ pub enum StoryId {
     MarqueeStory,
     EditorStory,
     ExtrasStory,
+    // Added missing widget stories
+    MenuStory,
+    MenuBarStory,
+    SidebarStory,
+    ListStory,
+    ScrollStory,
+    CanvasStory,
+    ImageStory,
+    FloatingPanelStory,
+    DragStory,
+    WaveformStory,
+    CellsStory,
+    ScriptsStory,
+    // Additional component stories
+    CodeBlockStory,
+    TraceStory,
+    MarkerAndItemStory,
+    ChatStory,
+    InputOtpStory,
+    InputGroupStory,
+    CarouselStory,
+    BarChartStory,
+    CommandPaletteStory,
+    QuestionnaireStory,
 }
 
 pub struct Story {
@@ -492,6 +516,204 @@ impl Story {
             description: "Stat cards, animated Skeleton placeholders, Join (ButtonGroup), Indicator overlays, and labeled Dividers.",
             code: "ui.stat(\"Revenue\", \"$42.8k\").desc(\"+18% this month\").tone(Tone::Success).show();\nui.skeleton(220.0, 18.0).show();\nui.divider().text(\"OR\").show();",
         },
+        Story {
+            id: StoryId::MenuStory,
+            slug: "menu",
+            category: "Overlays",
+            component: "Menu",
+            name: "Dropdown & Context",
+            description: "Dropdown and right-click context menus with icons, shortcuts, labels, separators, and submenus.",
+            code: "let trigger = ui.button(\"Actions\").outline().response();\nui.dropdown_menu(&trigger).children(|ui| {\n    ui.menu_item(\"Rename\").icon(IconName::Edit);\n    ui.menu_separator();\n    ui.menu_item(\"Delete\").icon(IconName::Trash).danger();\n});",
+        },
+        Story {
+            id: StoryId::MenuBarStory,
+            slug: "menu-bar",
+            category: "Navigation",
+            component: "MenuBar",
+            name: "Application Bar",
+            description: "Horizontal application menu bar with cascading File, Edit, and View menus.",
+            code: "ui.menu_bar().children(|bar| {\n    bar.menu(\"File\").children(|ui| {\n        ui.menu_item(\"New\").shortcut(Shortcut::command('n'));\n    });\n});",
+        },
+        Story {
+            id: StoryId::SidebarStory,
+            slug: "sidebar",
+            category: "Navigation",
+            component: "Sidebar",
+            name: "Items & Badges",
+            description: "Vertical navigation items with section labels, icons, badges, and disabled states.",
+            code: "ui.sidebar_label(\"Workspace\");\nui.sidebar_item(&mut page, 0, \"Inbox\").icon(IconName::Mail).badge(12);",
+        },
+        Story {
+            id: StoryId::ListStory,
+            slug: "list",
+            category: "Data",
+            component: "List",
+            name: "Virtualized",
+            description: "Virtualized scrolling list that builds only visible rows out of 1,000 items.",
+            code: "ui.list(1000).row_height(32.0).h(220).w_fill().show(|ui, i| {\n    ui.text(format_args!(\"Row #{}\", i + 1));\n});",
+        },
+        Story {
+            id: StoryId::ScrollStory,
+            slug: "scroll",
+            category: "Data",
+            component: "Scroll",
+            name: "Scroll Area",
+            description: "Bounded scrollable container with overflow clipping and wheel/touch inertia.",
+            code: "ui.scroll().w_fill().h(180).gap(6).children(|ui| {\n    for i in 1..=20 { ui.text(format_args!(\"Item {i}\")); }\n});",
+        },
+        Story {
+            id: StoryId::CanvasStory,
+            slug: "canvas",
+            category: "Display",
+            component: "Canvas",
+            name: "Vector Painter",
+            description: "Immediate-mode 2D vector canvas painted with lines, rectangles, and rounded shapes.",
+            code: "ui.canvas(280, 120).paint(|p| {\n    // Draw bars or custom vector geometry\n});",
+        },
+        Story {
+            id: StoryId::ImageStory,
+            slug: "image",
+            category: "Display",
+            component: "Image",
+            name: "RGBA Bitmap",
+            description: "Procedural RGBA bitmap displayed with ui.image().",
+            code: "let bitmap = Bitmap::from_rgba(160, 96, rgba).unwrap();\nui.image(&bitmap);",
+        },
+        Story {
+            id: StoryId::FloatingPanelStory,
+            slug: "floating-panel",
+            category: "Overlays",
+            component: "FloatingPanel",
+            name: "Draggable Panel",
+            description: "Free-floating draggable inspector panel positioned within a bounded container.",
+            code: "ui.floating_panel(&mut pos).children(|ui| {\n    ui.text(\"Drag me\");\n});",
+        },
+        Story {
+            id: StoryId::DragStory,
+            slug: "drag",
+            category: "Actions",
+            component: "Drag & Drop",
+            name: "Source & Target",
+            description: "Pointer-based drag sources and typed drop targets for transferring items.",
+            code: "ui.drag_source(&item, \"Design\");\nif let Some(v) = ui.drop_target::<&'static str>(&zone).drop() { ... }",
+        },
+        Story {
+            id: StoryId::WaveformStory,
+            slug: "waveform",
+            category: "Display",
+            component: "Waveform",
+            name: "Animated Canvas",
+            description: "Live animated audio-style waveform drawn directly into the frame with ui.canvas.",
+            code: "ui.canvas(Sizing::FILL, 96).paint(|p| {\n    // Bars two pixels apart driven by time\n});",
+        },
+        Story {
+            id: StoryId::CellsStory,
+            slug: "cells",
+            category: "Display",
+            component: "Cells",
+            name: "Animated Grid",
+            description: "Procedural cell heatmap grid drawn on ui.canvas with one-click shuffle.",
+            code: "ui.canvas(Sizing::FILL, 112).paint(|p| {\n    // Grid of shaded cells\n});",
+        },
+        Story {
+            id: StoryId::ScriptsStory,
+            slug: "scripts",
+            category: "Display",
+            component: "Any Script",
+            name: "CJK & RTL",
+            description: "Multilingual text shaping across Simplified Chinese, Japanese, Arabic (RTL), and Hebrew (RTL).",
+            code: "ui.text(\"只重绘改变的部分。\");\nui.text(\"يُكتب من اليمين إلى اليسار.\");",
+        },
+        Story {
+            id: StoryId::CodeBlockStory,
+            slug: "code-block",
+            category: "Display",
+            component: "Code Block",
+            name: "Syntax & Copy",
+            description: "Monospace code block with header bar, language badge, line numbers, and copy button.",
+            code: "ui.code_block(src).title(\"main.rs\").language(\"rust\").line_numbers(true).show();",
+        },
+        Story {
+            id: StoryId::TraceStory,
+            slug: "trace",
+            category: "Feedback",
+            component: "Trace",
+            name: "Execution Timeline",
+            description: "Vertical execution trace with status dots, connecting lines, duration badges, and details.",
+            code: "ui.trace().title(\"Build\").step(\"Parse\", \"12ms\", Tone::Success).detail(\"48 files\").show();",
+        },
+        Story {
+            id: StoryId::MarkerAndItemStory,
+            slug: "marker",
+            category: "Display",
+            component: "Marker & Item",
+            name: "Callouts & Rows",
+            description: "Horizontal callout Marker dividers and structured clickable Item rows.",
+            code: "ui.marker(\"Checkpoint\").tone(Tone::Accent).show();\nui.item(\"README.md\").description(\"Project overview\").icon(IconName::File).show();",
+        },
+        Story {
+            id: StoryId::ChatStory,
+            slug: "chat",
+            category: "Display",
+            component: "Bubble & Message",
+            name: "Conversation",
+            description: "Chat Message threads with avatars, timestamps, incoming/outgoing Bubbles, and Attachments.",
+            code: "ui.message(\"Ada\", \"Shipped the update!\").timestamp(\"10:42\").show();\nui.attachment(\"report.pdf\", \"2.4 MB\").show();",
+        },
+        Story {
+            id: StoryId::InputOtpStory,
+            slug: "input-otp",
+            category: "Inputs",
+            component: "Input OTP",
+            name: "Verification Code",
+            description: "Segmented one-time password input boxes synchronized with an alphanumeric input.",
+            code: "ui.input_otp(&mut otp, 6).show();",
+        },
+        Story {
+            id: StoryId::InputGroupStory,
+            slug: "input-group",
+            category: "Inputs",
+            component: "Input Group",
+            name: "Prefix & Suffix",
+            description: "Unified bordered input group joining prefix and suffix addons with a text input.",
+            code: "ui.input_group(&mut val).prefix(\"$\").suffix(\".00\").placeholder(\"0\").show();",
+        },
+        Story {
+            id: StoryId::CarouselStory,
+            slug: "carousel",
+            category: "Navigation",
+            component: "Carousel",
+            name: "Slide Viewer",
+            description: "Horizontal slide viewer with Prev/Next navigation and clickable dot indicators.",
+            code: "ui.carousel(&mut slide, 3).show(|ui, i| { ui.heading(format_args!(\"Slide {i}\")); });",
+        },
+        Story {
+            id: StoryId::BarChartStory,
+            slug: "chart",
+            category: "Display",
+            component: "Chart",
+            name: "Bar Chart",
+            description: "Theme-aware vector bar chart with gridlines and proportional bars on ui.canvas.",
+            code: "ui.bar_chart(&[(\"Mon\", 24.0), (\"Tue\", 42.0)]).height(140.0).show();",
+        },
+        Story {
+            id: StoryId::CommandPaletteStory,
+            slug: "command",
+            category: "Overlays",
+            component: "Command",
+            name: "Command Palette",
+            description: "Searchable command palette with live filtering, icons, shortcuts, and empty state.",
+            code: "ui.command(&mut query).item(\"New file\", \"Ctrl+N\").icon(IconName::Plus).show();",
+        },
+        Story {
+            id: StoryId::QuestionnaireStory,
+            slug: "questionnaire",
+            category: "Feedback",
+            component: "Questionnaire",
+            name: "Multi-Step Flow",
+            description: "Guided multi-step card with step badge, progress bar, body slot, and Back/Next buttons.",
+            code: "ui.questionnaire(\"Setup\", &mut step, 3).show(|ui| { ... });",
+        },
     ];
 
     pub fn get(id: StoryId) -> &'static Story {
@@ -598,6 +820,46 @@ pub struct StoryState {
     pub table_sort: Option<Sort>,
     pub tree_node: Option<u32>,
     pub tasks: Vec<&'static str>,
+    pub sidebar_page: usize,
+    pub panel_at: (f32, f32),
+    pub panel_width: f32,
+    pub dropped_items: Vec<&'static str>,
+    pub sample_svg: Option<Bitmap>,
+    pub image_width: f32,
+    pub image_height: f32,
+    pub image_radius: f32,
+    pub image_pattern: usize,
+    pub image_alt: String,
+    pub canvas_height: f32,
+    pub canvas_bars: usize,
+    pub canvas_gap: f32,
+    pub canvas_radius: f32,
+    pub list_height: f32,
+    pub list_row_height: f32,
+    pub list_count: usize,
+    pub scroll_height: f32,
+    pub scroll_count: usize,
+    pub custom_text: String,
+    pub icon_size: f32,
+    pub avatar_size: f32,
+    pub marquee_duration: f32,
+    pub marquee_gap: f32,
+    pub empty_title: String,
+    pub empty_desc: String,
+    pub wave_playing: bool,
+    pub wave_time: f32,
+    pub wave_seen: f32,
+    pub wave_height: f32,
+    pub wave_speed: f32,
+    pub cells_seed: u64,
+    pub code_line_numbers: bool,
+    pub otp_code: String,
+    pub group_value: String,
+    pub carousel_index: usize,
+    pub chart_height: f32,
+    pub command_query: String,
+    pub quiz_step: usize,
+    pub attachment_visible: bool,
 }
 
 impl Default for StoryState {
@@ -648,6 +910,46 @@ impl Default for StoryState {
                 "Accessibility audit",
                 "Snapshot tests",
             ],
+            sidebar_page: 0,
+            panel_at: (20.0, 20.0),
+            panel_width: 240.0,
+            dropped_items: Vec::new(),
+            sample_svg: None,
+            image_width: 240.0,
+            image_height: 140.0,
+            image_radius: 10.0,
+            image_pattern: 0,
+            image_alt: "Sample bitmap".to_owned(),
+            canvas_height: 140.0,
+            canvas_bars: 12,
+            canvas_gap: 8.0,
+            canvas_radius: 4.0,
+            list_height: 220.0,
+            list_row_height: 32.0,
+            list_count: 1000,
+            scroll_height: 180.0,
+            scroll_count: 20,
+            custom_text: "Default body text rendered crisply on the CPU with HarfRust shaping.".to_owned(),
+            icon_size: 20.0,
+            avatar_size: 40.0,
+            marquee_duration: 14.0,
+            marquee_gap: 12.0,
+            empty_title: "No projects yet".to_owned(),
+            empty_desc: "Create a project to start adding components and stories.".to_owned(),
+            wave_playing: false,
+            wave_time: 0.0,
+            wave_seen: 0.0,
+            wave_height: 96.0,
+            wave_speed: 2.0,
+            cells_seed: 1,
+            code_line_numbers: true,
+            otp_code: "482".to_owned(),
+            group_value: "129".to_owned(),
+            carousel_index: 0,
+            chart_height: 140.0,
+            command_query: String::new(),
+            quiz_step: 0,
+            attachment_visible: true,
         }
     }
 }
@@ -655,7 +957,7 @@ impl Default for StoryState {
 pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &mut ActionLog) {
     match id {
         StoryId::ButtonVariants => {
-            ui.row().gap(10).items_center().children(|ui| {
+            ui.row().w_fill().flex_wrap().gap(10).items_center().children(|ui| {
                 if ui
                     .button(&state.label)
                     .primary()
@@ -701,7 +1003,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
                 .muted();
         }
         StoryId::ButtonStates => {
-            ui.row().gap(10).items_center().children(|ui| {
+            ui.row().w_fill().flex_wrap().gap(10).items_center().children(|ui| {
                 if ui
                     .button("Download")
                     .icon(IconName::Download)
@@ -733,7 +1035,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
             });
         }
         StoryId::ToggleDefault => {
-            ui.row().gap(10).children(|ui| {
+            ui.row().w_fill().flex_wrap().gap(10).children(|ui| {
                 if ui
                     .toggle(&mut state.bold, "Bold")
                     .disabled(state.disabled)
@@ -774,7 +1076,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
             }
         }
         StoryId::TextInputStates => {
-            ui.column().w(340).gap(12).children(|ui| {
+            ui.column().w_fill().max_w(340).gap(12).children(|ui| {
                 let r = ui
                     .text_input(&mut state.text)
                     .placeholder(&state.placeholder)
@@ -842,7 +1144,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
             }
         }
         StoryId::SliderControls => {
-            ui.column().w(340).gap(16).children(|ui| {
+            ui.column().w_fill().max_w(340).gap(16).children(|ui| {
                 ui.row().w_fill().gap(10).items_center().children(|ui| {
                     if ui
                         .slider(&mut state.volume, 0.0..=100.0)
@@ -936,7 +1238,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
             }
         }
         StoryId::FormStory => {
-            ui.column().w(360).children(|ui| {
+            ui.column().w_fill().max_w(360).children(|ui| {
                 ui.form().children(|ui| {
                     ui.field("Email").children(|ui| {
                         ui.text_input(&mut state.email).w_fill();
@@ -955,32 +1257,33 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
         }
         StoryId::TypographyScale => {
             ui.column().gap(8).children(|ui| {
-                ui.title("Display Title");
+                ui.title(&state.label);
                 ui.heading("Section Heading");
-                ui.text("Default body text rendered crisply on the CPU with HarfRust shaping.");
+                ui.text(&state.custom_text);
                 ui.text("Muted secondary caption text.").muted();
                 ui.text("Monospace token: 0x2563EB").mono();
             });
         }
         StoryId::RichTextStory => {
+            let body = state.custom_text.clone();
             ui.rich_text(|t| {
-                t.text("GUIRS renders ");
+                t.text(&body);
+                t.text(" ");
                 t.bold("crisp typography");
-                t.text(" with inline ");
-                t.code("code spans");
-                t.text(" and ");
+                t.text(" · ");
+                t.code("code span");
+                t.text(" · ");
                 t.italic("emphasis");
-                t.text(", plus a ");
+                t.text(" · ");
                 t.link("link", 0usize);
-                t.text(" in one flow.");
             });
         }
         StoryId::AvatarStory => {
-            ui.row().gap(12).items_center().children(|ui| {
+            ui.row().w_fill().flex_wrap().gap(12).items_center().children(|ui| {
+                ui.avatar(&state.label).size(state.avatar_size);
                 ui.avatar("Ada Lovelace").small();
                 ui.avatar("Grace Hopper");
                 ui.avatar("Alan Turing").large();
-                ui.avatar("Linus Torvalds").size(52);
             });
             ui.avatar_group().children(|g| {
                 g.avatar("Ada Lovelace");
@@ -990,7 +1293,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
             });
         }
         StoryId::BadgeTones => {
-            ui.row().gap(8).items_center().children(|ui| {
+            ui.row().w_fill().flex_wrap().gap(8).items_center().children(|ui| {
                 let mut live = ui.badge(&state.label).tone(state.tone);
                 if state.closable {
                     live = live.closable();
@@ -1006,7 +1309,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
             });
         }
         StoryId::KbdShortcuts => {
-            ui.row().gap(8).items_center().children(|ui| {
+            ui.row().w_fill().flex_wrap().gap(8).items_center().children(|ui| {
                 ui.kbd(Shortcut::command('k'));
                 ui.kbd(Shortcut::command('s'));
                 ui.kbd(Shortcut::command('z').shift());
@@ -1029,17 +1332,17 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
                 (IconName::Warning, "Warning"),
                 (IconName::Lock, "Lock"),
             ];
-            ui.row().gap(14).items_center().children(|ui| {
+            ui.row().w_fill().flex_wrap().gap(14).items_center().children(|ui| {
                 for (icon, name) in icons {
                     ui.column().center().gap(4).children(|ui| {
-                        ui.icon(icon);
+                        ui.icon(icon).size(state.icon_size);
                         ui.text(name).muted();
                     });
                 }
             });
         }
         StoryId::DescriptionListStory => {
-            ui.column().w(420).children(|ui| {
+            ui.column().w_fill().max_w(420).children(|ui| {
                 ui.description_list().children(|list| {
                     list.item("Status").children(|ui| {
                         ui.badge("Active").success();
@@ -1066,7 +1369,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
             });
         }
         StoryId::ProgressAndSpinner => {
-            ui.column().w(340).gap(14).children(|ui| {
+            ui.column().w_fill().max_w(340).gap(14).children(|ui| {
                 ui.progress(state.progress).w_fill();
                 ui.row().gap(16).items_center().children(|ui| {
                     ui.spinner().size(14);
@@ -1078,11 +1381,10 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
             });
         }
         StoryId::EmptyState => {
-            ui.empty("No projects yet")
-                .description("Create a project to start adding components and stories.");
+            ui.empty(&state.empty_title).description(&state.empty_desc);
         }
         StoryId::ToastStory => {
-            ui.row().gap(10).children(|ui| {
+            ui.row().w_fill().flex_wrap().gap(10).children(|ui| {
                 if ui.button("Show Info Toast").outline().clicked() {
                     state.toast_count += 1;
                     ui.toast(format_args!("Notification #{}", state.toast_count));
@@ -1127,7 +1429,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
                 ),
                 ("transition-none", Motion::NONE),
             ];
-            ui.column().w(440).gap(12).children(|ui| {
+            ui.column().w_fill().max_w(440).gap(12).children(|ui| {
                 if ui
                     .button(if state.bold { "Reset to 0%" } else { "Animate to 100%" })
                     .primary()
@@ -1152,7 +1454,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
                 (2usize, "Accessibility"),
                 (3usize, "Docs"),
             ];
-            ui.column().w(420).gap(14).children(|ui| {
+            ui.column().w_fill().max_w(420).gap(14).children(|ui| {
                 if ui.tabs(&mut state.tab, &tabs).changed() {
                     log.push("tabs/change", tabs[state.tab].1);
                 }
@@ -1205,7 +1507,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
                 });
         }
         StoryId::TooltipAndPopover => {
-            ui.row().gap(12).children(|ui| {
+            ui.row().w_fill().flex_wrap().gap(12).children(|ui| {
                 let b = ui.button("Hover for tooltip").outline();
                 b.tooltip("Keyboard shortcut: Cmd+K");
                 let trigger = ui.button("Open popover").primary().response();
@@ -1373,9 +1675,9 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
             ];
             ui.column().w_fill().gap(14).children(|ui| {
                 ui.marquee()
-                    .duration(14.0)
+                    .duration(state.marquee_duration)
                     .pause_on_hover(true)
-                    .gap(12.0)
+                    .gap(state.marquee_gap)
                     .children(|ui| {
                         for (title, sub) in items {
                             ui.card().px(14).py(10).children(|ui| {
@@ -1415,7 +1717,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
         }
         StoryId::ExtrasStory => {
             ui.column().w_fill().gap(16).children(|ui| {
-                ui.row().gap(12).children(|ui| {
+                ui.row().w_fill().flex_wrap().gap(12).children(|ui| {
                     ui.stat("Revenue", "$42.8k")
                         .desc("+18% this month")
                         .icon(IconName::Star)
@@ -1430,7 +1732,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
 
                 ui.divider().text("JOIN / INDICATOR").show();
 
-                ui.row().gap(18).items_center().children(|ui| {
+                ui.row().w_fill().flex_wrap().gap(14).items_center().children(|ui| {
                     ui.join().children(|ui| {
                         if ui.button("Day").ghost().small().clicked() {
                             log.push("join/click", "day");
@@ -1454,20 +1756,601 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
 
                 ui.divider().text("SKELETON").show();
 
-                ui.row().gap(12).items_center().children(|ui| {
+                ui.row().w_fill().gap(12).items_center().children(|ui| {
                     ui.skeleton_box(44.0, 44.0).circle().show();
                     ui.column().gap(8).children(|ui| {
-                        ui.skeleton_box(220.0, 14.0).show();
-                        ui.skeleton_box(160.0, 12.0).show();
+                        ui.skeleton_box(180.0, 14.0).show();
+                        ui.skeleton_box(130.0, 12.0).show();
                     });
                 });
             });
         }
+        StoryId::MenuStory => {
+            ui.row().w_fill().flex_wrap().gap(12).items_center().children(|ui| {
+                let trigger = ui.button("Actions").outline().icon_end(IconName::ChevronDown).response();
+                ui.dropdown_menu(&trigger).children(|ui| {
+                    ui.menu_label("File");
+                    if ui.menu_item("Rename").icon(IconName::Edit).clicked() {
+                        log.push("menu/select", "rename");
+                    }
+                    if ui.menu_item("Duplicate").icon(IconName::Copy).clicked() {
+                        log.push("menu/select", "duplicate");
+                    }
+                    ui.menu_separator();
+                    if ui.menu_item("Delete").icon(IconName::Trash).danger().clicked() {
+                        log.push("menu/select", "delete");
+                    }
+                });
+
+                let border = ui.theme().border;
+                let area = ui
+                    .row()
+                    .px(18)
+                    .py(12)
+                    .rounded(8)
+                    .border(1.0, border)
+                    .bg_surface()
+                    .children_with_response(|ui| {
+                        ui.text("Right-click here").muted();
+                    })
+                    .1;
+                ui.context_menu(&area).children(|ui| {
+                    if ui.menu_item("Inspect").icon(IconName::Eye).clicked() {
+                        log.push("context_menu/select", "inspect");
+                    }
+                    if ui.menu_item("Copy").icon(IconName::Copy).clicked() {
+                        log.push("context_menu/select", "copy");
+                    }
+                });
+            });
+        }
+        StoryId::MenuBarStory => {
+            ui.column().w_fill().gap(8).children(|ui| {
+                ui.menu_bar().children(|bar| {
+                    bar.menu("File").children(|ui| {
+                        if ui.menu_item("New").shortcut(Shortcut::command('n')).clicked() {
+                            log.push("menu_bar/file", "new");
+                        }
+                        if ui.menu_item("Open").shortcut(Shortcut::command('o')).clicked() {
+                            log.push("menu_bar/file", "open");
+                        }
+                        ui.menu_separator();
+                        if ui.menu_item("Close").clicked() {
+                            log.push("menu_bar/file", "close");
+                        }
+                    });
+                    bar.menu("Edit").children(|ui| {
+                        if ui.menu_item("Undo").shortcut(Shortcut::command('z')).clicked() {
+                            log.push("menu_bar/edit", "undo");
+                        }
+                        if ui.menu_item("Redo").clicked() {
+                            log.push("menu_bar/edit", "redo");
+                        }
+                    });
+                    bar.menu("View").children(|ui| {
+                        if ui.menu_item("Zoom In").clicked() {
+                            log.push("menu_bar/view", "zoom_in");
+                        }
+                    });
+                });
+                ui.text("Open File, Edit, or View to test cascading menus.").muted();
+            });
+        }
+        StoryId::SidebarStory => {
+            let border = ui.theme().border;
+            ui.column().w_fill().max_w(260).p(8).gap(2).bg_surface().rounded(8).border(1.0, border).children(|ui| {
+                ui.sidebar_label("Workspace");
+                if ui.sidebar_item(&mut state.sidebar_page, 0, "Inbox").icon(IconName::Mail).badge(12).changed() {
+                    log.push("sidebar/select", "inbox");
+                }
+                if ui.sidebar_item(&mut state.sidebar_page, 1, "Notifications").icon(IconName::Bell).badge(3).changed() {
+                    log.push("sidebar/select", "notifications");
+                }
+                if ui.sidebar_item(&mut state.sidebar_page, 2, "Archive").icon(IconName::Folder).changed() {
+                    log.push("sidebar/select", "archive");
+                }
+                ui.sidebar_label("System");
+                ui.sidebar_item(&mut state.sidebar_page, 3, "Trash").icon(IconName::Trash).disabled(true);
+            });
+        }
+        StoryId::ListStory => {
+            let border = ui.theme().border;
+            ui.list(state.list_count.max(1))
+                .row_height(state.list_row_height)
+                .style(guirs::Style::column().w_fill().h(state.list_height))
+                .show(|ui, i| {
+                    ui.row()
+                        .flex_nowrap()
+                        .fill()
+                        .px(12)
+                        .gap(10)
+                        .items_center()
+                        .border_b(1.0, border)
+                        .children(|ui| {
+                            ui.badge(format_args!("#{}", i + 1));
+                            ui.text(format_args!("Virtualized row {}", i + 1));
+                        });
+                });
+        }
+        StoryId::ScrollStory => {
+            let border = ui.theme().border;
+            ui.scroll()
+                .w_fill()
+                .h(state.scroll_height)
+                .p(8)
+                .gap(6)
+                .bg_surface()
+                .rounded(8)
+                .border(1.0, border)
+                .children(|ui| {
+                    for i in 1..=state.scroll_count.max(1) {
+                        ui.row()
+                            .w_fill()
+                            .px(10)
+                            .py(6)
+                            .rounded(6)
+                            .border(1.0, border)
+                            .children(|ui| {
+                                ui.text(format_args!("Scrollable item {i}"));
+                            });
+                    }
+                });
+        }
+        StoryId::CanvasStory => {
+            let bars = state.canvas_bars.clamp(2, 32);
+            let gap = state.canvas_gap;
+            let radius = state.canvas_radius;
+            ui.canvas(guirs::Sizing::FILL, state.canvas_height)
+                .paint(|p| {
+                    let (w, h) = p.size();
+                    let (surface, accent) = {
+                        let t = p.theme();
+                        (t.surface, t.accent)
+                    };
+                    p.rounded(guirs::Rect::new(0.0, 0.0, w, h), 8.0, surface);
+                    let bar_w = ((w - gap * (bars + 1) as f32) / bars as f32).max(3.0);
+                    for i in 0..bars {
+                        let frac = 0.25 + ((i * 37) % 70) as f32 / 100.0;
+                        let bh = (h - 24.0).max(8.0) * frac;
+                        let x = gap + i as f32 * (bar_w + gap);
+                        let y = h - 12.0 - bh;
+                        p.rounded(guirs::Rect::new(x, y, bar_w, bh), radius, accent);
+                    }
+                });
+        }
+        StoryId::ImageStory => {
+            if state.sample_svg.is_none() {
+                state.sample_svg = make_sample_bitmap(state.image_pattern);
+            }
+            let radius = state.image_radius;
+            let iw = state.image_width;
+            let ih = state.image_height;
+            ui.column().w_fill().gap(10).children(|ui| {
+                if let Some(bmp) = &state.sample_svg {
+                    ui.row()
+                        .flex_nowrap()
+                        .w(iw)
+                        .h(ih)
+                        .rounded(radius)
+                        .overflow_hidden()
+                        .children(|ui| {
+                            ui.image(bmp).size(iw, ih).alt(&state.image_alt);
+                        });
+                    ui.text(format_args!(
+                        "{}×{} px · pattern #{} · radius {:.0}px (customize below)",
+                        iw.round(),
+                        ih.round(),
+                        state.image_pattern + 1,
+                        radius
+                    ))
+                    .muted();
+                } else {
+                    ui.text("Image creation unavailable.").muted();
+                }
+            });
+        }
+        StoryId::FloatingPanelStory => {
+            ui.column().gap(10).children(|ui| {
+                if ui.button(if state.dialog_open { "Hide Floating Panel" } else { "Show Floating Panel" }).primary().clicked() {
+                    state.dialog_open = !state.dialog_open;
+                    log.push("floating_panel/toggle", if state.dialog_open { "open" } else { "closed" });
+                }
+                ui.text("Click to toggle a movable floating inspector panel over the window.").muted();
+                if state.dialog_open {
+                    let coords = state.panel_at;
+                    let panel = ui
+                        .floating_panel(&mut state.panel_at)
+                        .title("Inspector")
+                        .closable()
+                        .w(state.panel_width);
+                    let ((), response) = panel.children_with_response(|ui| {
+                        ui.text("Drag this panel by its title bar.").muted();
+                        ui.badge(format_args!("x={:.0} y={:.0}", coords.0, coords.1));
+                    });
+                    if response.closed() {
+                        state.dialog_open = false;
+                        log.push("floating_panel/close", "closed");
+                    }
+                }
+            });
+        }
+        StoryId::DragStory => {
+            let border = ui.theme().border;
+            let accent = ui.theme().accent;
+            let active_drag = ui.drag_payload::<&'static str>().copied();
+            ui.column().w_fill().gap(12).children(|ui| {
+                ui.row().w_fill().flex_wrap().gap(8).children(|ui| {
+                    for item in ["Design", "Build", "Test"] {
+                        let is_picked = active_drag == Some(item);
+                        let r = ui
+                            .row()
+                            .px(12)
+                            .py(8)
+                            .gap(6)
+                            .rounded(6)
+                            .bg_surface()
+                            .border(1.0, if is_picked { accent } else { border })
+                            .opacity(if is_picked { 0.45 } else { 1.0 })
+                            .children_with_response(|ui| {
+                                ui.icon(IconName::GripVertical);
+                                ui.text(item);
+                            })
+                            .1;
+                        ui.drag_source(&r, || item);
+                    }
+                });
+                let is_dragging = active_drag.is_some();
+                let zone = ui
+                    .column()
+                    .w_fill()
+                    .p(16)
+                    .gap(6)
+                    .rounded(8)
+                    .border_dashed()
+                    .border(if is_dragging { 2.0 } else { 1.0 }, if is_dragging { accent } else { border })
+                    .children_with_response(|ui| {
+                        if state.dropped_items.is_empty() {
+                            ui.text(if is_dragging {
+                                "Release to drop here"
+                            } else {
+                                "Drop a chip here"
+                            })
+                            .muted();
+                        } else {
+                            ui.row().w_fill().flex_wrap().gap(6).children(|ui| {
+                                for label in &state.dropped_items {
+                                    ui.badge(*label).primary();
+                                }
+                            });
+                        }
+                    })
+                    .1;
+                let mut target = ui.drop_target::<&'static str>(&zone);
+                if let Some(dropped) = target.drop() {
+                    state.dropped_items.push(dropped);
+                    log.push("drag/drop", dropped);
+                }
+                if let Some(item) = active_drag {
+                    ui.drag_preview(|ui| {
+                        ui.row().gap(6).items_center().children(|ui| {
+                            ui.icon(IconName::GripVertical);
+                            ui.text(item);
+                        });
+                    });
+                }
+            });
+        }
+        StoryId::WaveformStory => {
+            let time = state.wave_time;
+            let speed = state.wave_speed;
+            let height = state.wave_height;
+            ui.column().w_fill().gap(12).children(|ui| {
+                ui.canvas(guirs::Sizing::FILL, height).paint(|p| {
+                    let (w, h) = p.size();
+                    let ink = p.theme().foreground;
+                    let bars = (w / 2.0) as usize;
+                    for i in 0..bars {
+                        let x = i as f32 / bars.max(1) as f32;
+                        let moving = (x * 9.0 - time * speed).sin() * (x * 53.0).sin();
+                        let level = moving * (1.0 - (2.0 * x - 1.0).abs());
+                        let bh = (level.abs() * h).max(1.0);
+                        p.rect(guirs::Rect::new(i as f32 * 2.0, (h - bh) / 2.0, 1.0, bh), ink);
+                    }
+                });
+                let now = ui.elapsed().as_secs_f32();
+                if state.wave_playing {
+                    state.wave_time += now - state.wave_seen;
+                    ui.request_repaint();
+                }
+                state.wave_seen = now;
+                ui.row().w_fill().flex_wrap().gap(12).items_center().children(|ui| {
+                    let (label, icon) = if state.wave_playing {
+                        ("Pause", IconName::Pause)
+                    } else {
+                        ("Play", IconName::Play)
+                    };
+                    if ui.button(label).icon(icon).outline().small().clicked() {
+                        state.wave_playing = !state.wave_playing;
+                        log.push("waveform/toggle", if state.wave_playing { "playing" } else { "paused" });
+                    }
+                    ui.text("Drawn straight into the frame.").text_sm().muted();
+                });
+            });
+        }
+        StoryId::CellsStory => {
+            let seed = state.cells_seed;
+            ui.column().w_fill().gap(12).children(|ui| {
+                ui.canvas(guirs::Sizing::FILL, 112).paint(|p| {
+                    let (w, h) = p.size();
+                    let (bg, fg) = {
+                        let t = p.theme();
+                        (t.background, t.foreground)
+                    };
+                    let step = 14.0;
+                    let cols = (w / step).floor().max(1.0) as usize;
+                    let rows = (h / step).floor().max(1.0) as usize;
+                    for r in 0..rows {
+                        for c in 0..cols {
+                            let mut x = (r as u64).wrapping_mul(374_761_393)
+                                .wrapping_add((c as u64).wrapping_mul(668_265_263))
+                                .wrapping_add(seed.wrapping_mul(2_246_822_519));
+                            x ^= x >> 13;
+                            x = x.wrapping_mul(1_274_126_177);
+                            x ^= x >> 16;
+                            let shade = (x & 0xff) as f32 / 255.0;
+                            let color = bg.mix(fg, 0.08 + shade * 0.65);
+                            p.rounded(
+                                guirs::Rect::new(c as f32 * step, r as f32 * step, 11.0, 11.0),
+                                2.0,
+                                color,
+                            );
+                        }
+                    }
+                });
+                if ui.button("Shuffle").icon(IconName::Refresh).outline().small().clicked() {
+                    state.cells_seed = state.cells_seed.wrapping_add(1);
+                    log.push("cells/shuffle", format!("seed = {}", state.cells_seed));
+                }
+            });
+        }
+        StoryId::ScriptsStory => {
+            ui.column().w_fill().gap(10).children(|ui| {
+                for (name, sample) in [
+                    ("中文", "只重绘改变的部分。"),
+                    ("日本語", "変わった部分だけを描き直す。"),
+                    ("العربية", "يكتب من اليمين إلى اليسار."),
+                    ("עברית", "נכתב מימין לשמאל."),
+                ] {
+                    ui.row().w_fill().flex_wrap().justify_between().gap(12).children(|ui| {
+                        ui.text(name).muted();
+                        ui.text(sample);
+                    });
+                }
+            });
+        }
+        StoryId::CodeBlockStory => {
+            let sample = "fn greet(name: &str) -> String {\n    format!(\"Hello, {name}!\")\n}\n\nfn main() {\n    println!(\"{}\", greet(\"GUIRS\"));\n}";
+            if ui
+                .code_block(sample)
+                .title("main.rs")
+                .language("rust")
+                .line_numbers(state.code_line_numbers)
+                .copyable(true)
+                .show()
+            {
+                log.push("code_block/copy", "main.rs");
+            }
+        }
+        StoryId::TraceStory => {
+            ui.trace()
+                .title("Build pipeline")
+                .step("Parse sources", "14 ms", Tone::Success)
+                .detail("48 Rust modules indexed")
+                .step("Type check", "38 ms", Tone::Accent)
+                .detail("0 errors, 0 warnings")
+                .step("Link binary", "62 ms", Tone::Warning)
+                .detail("Incremental link completed")
+                .show();
+        }
+        StoryId::MarkerAndItemStory => {
+            ui.column().w_fill().gap(12).children(|ui| {
+                ui.marker("Today").tone(state.tone).icon(IconName::Clock).show();
+                if ui
+                    .item("Design System")
+                    .description("Semantic tokens, typography, and themes")
+                    .icon(IconName::Layers)
+                    .badge("v0.3")
+                    .show()
+                {
+                    log.push("item/click", "design-system");
+                }
+                if ui
+                    .item("Accessibility Audit")
+                    .description("AccessKit roles and keyboard focus order")
+                    .icon(IconName::Check)
+                    .trailing("Passed")
+                    .show()
+                {
+                    log.push("item/click", "a11y");
+                }
+            });
+        }
+        StoryId::ChatStory => {
+            ui.column().w_fill().gap(10).children(|ui| {
+                ui.message("Ada", "Did the new responsive Storybook layout pass?")
+                    .timestamp("10:41")
+                    .show();
+                ui.message("You", "Yes — all 67 stories wrap cleanly on mobile and desktop.")
+                    .outgoing(true)
+                    .timestamp("10:42")
+                    .show();
+                if state.attachment_visible
+                    && ui
+                        .attachment("storybook-audit.pdf", "1.8 MB")
+                        .icon(IconName::File)
+                        .removable(true)
+                        .show()
+                {
+                    state.attachment_visible = false;
+                    log.push("attachment/remove", "storybook-audit.pdf");
+                }
+            });
+        }
+        StoryId::InputOtpStory => {
+            if ui
+                .input_otp(&mut state.otp_code, 6)
+                .disabled(state.disabled)
+                .show()
+            {
+                log.push("input_otp/change", state.otp_code.clone());
+            }
+        }
+        StoryId::InputGroupStory => {
+            if ui
+                .input_group(&mut state.group_value)
+                .prefix("$")
+                .suffix(".00")
+                .placeholder("0")
+                .disabled(state.disabled)
+                .show()
+            {
+                log.push("input_group/change", state.group_value.clone());
+            }
+        }
+        StoryId::CarouselStory => {
+            let slides = [
+                ("CPU-First", "Consistent crisp rendering without GPU startup stalls."),
+                ("Accessible", "Built-in AccessKit tree and full keyboard navigation."),
+                ("Responsive", "Breakpoint helpers and wrapping rows."),
+            ];
+            if ui.carousel(&mut state.carousel_index, slides.len()).show(|ui, i| {
+                let (title, body) = slides[i];
+                ui.column().gap(6).children(|ui| {
+                    ui.heading(title);
+                    ui.text(body).muted();
+                });
+            }) {
+                log.push("carousel/change", format!("slide {}", state.carousel_index + 1));
+            }
+        }
+        StoryId::BarChartStory => {
+            let data = [
+                ("Mon", 28.0),
+                ("Tue", 46.0),
+                ("Wed", 34.0),
+                ("Thu", 62.0),
+                ("Fri", 54.0),
+                ("Sat", 38.0),
+            ];
+            ui.bar_chart(&data)
+                .height(state.chart_height)
+                .tone(state.tone)
+                .show();
+        }
+        StoryId::CommandPaletteStory => {
+            if let Some(idx) = ui
+                .command(&mut state.command_query)
+                .item("New File", "Ctrl+N")
+                .icon(IconName::Plus)
+                .item("Open Settings", "Ctrl+,")
+                .icon(IconName::Settings)
+                .item("Toggle Dark Mode", "Ctrl+D")
+                .icon(IconName::Moon)
+                .item("Run Tests", "Ctrl+T")
+                .icon(IconName::Play)
+                .show()
+            {
+                log.push("command/select", format!("item #{idx}"));
+            }
+        }
+        StoryId::QuestionnaireStory => {
+            let prompts = [
+                ("Project Name", "Choose a name for your application."),
+                ("Theme Preset", "Select your default light/dark appearance."),
+                ("Review", "Confirm settings and launch your workspace."),
+            ];
+            let current_step = state.quiz_step;
+            let (title, desc) = prompts[current_step.min(prompts.len() - 1)];
+            if ui
+                .questionnaire(title, &mut state.quiz_step, prompts.len())
+                .description(desc)
+                .show(|ui| match current_step {
+                    0 => {
+                        ui.text_input(&mut state.label).w_fill();
+                    }
+                    1 => {
+                        ui.select(&mut state.tone, &TONES).small();
+                    }
+                    _ => {
+                        ui.text(format_args!("Ready to create \"{}\"", state.label)).muted();
+                    }
+                })
+            {
+                log.push("questionnaire/step", format!("step {}", state.quiz_step + 1));
+            }
+        }
     }
 }
 
+const IMAGE_PATTERNS: [(usize, &str); 4] = [
+    (0, "Gradient + Circle"),
+    (1, "Checkerboard"),
+    (2, "Concentric Rings"),
+    (3, "Diagonal Stripes"),
+];
+
+fn make_sample_bitmap(pattern: usize) -> Option<Bitmap> {
+    let (w, h) = (240u32, 140u32);
+    let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let px: [u8; 4] = match pattern {
+                1 => {
+                    let cell = ((x / 20) + (y / 20)) % 2;
+                    if cell == 0 {
+                        [37, 99, 235, 255]
+                    } else {
+                        [219, 234, 254, 255]
+                    }
+                }
+                2 => {
+                    let dx = x as f32 - w as f32 * 0.5;
+                    let dy = y as f32 - h as f32 * 0.5;
+                    let d = (dx * dx + dy * dy).sqrt();
+                    if ((d / 16.0) as u32).is_multiple_of(2) {
+                        [124, 58, 237, 255]
+                    } else {
+                        [237, 233, 254, 255]
+                    }
+                }
+                3 => {
+                    if ((x + y) / 16).is_multiple_of(2) {
+                        [22, 163, 74, 255]
+                    } else {
+                        [220, 252, 231, 255]
+                    }
+                }
+                _ => {
+                    let dx = x as f32 - 72.0;
+                    let dy = y as f32 - 70.0;
+                    if dx * dx + dy * dy <= 34.0 * 34.0 {
+                        [147, 197, 253, 255]
+                    } else {
+                        let r = (37 + (x * 80) / w) as u8;
+                        let g = (99 + (y * 70) / h) as u8;
+                        let b = (235 - (y * 40) / h) as u8;
+                        [r, g, b, 255]
+                    }
+                }
+            };
+            rgba.extend_from_slice(&px);
+        }
+    }
+    Bitmap::from_rgba(w, h, rgba)
+}
+
 pub fn render_controls(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &mut ActionLog) {
-    ui.column().w(500).gap(10).children(|ui| {
+    ui.column().w_fill().max_w(520).gap(10).children(|ui| {
         if matches!(
             id,
             StoryId::ButtonVariants
@@ -1475,21 +2358,21 @@ pub fn render_controls(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log
                 | StoryId::BadgeTones
                 | StoryId::AlertTones
                 | StoryId::DialogStory
+                | StoryId::ExtrasStory
         ) {
-            ui.row().w_fill().gap(12).items_center().children(|ui| {
-                ui.text("Label").w(100).muted();
-                if ui.text_input(&mut state.label).small().w_fill().changed() {
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Label").w(112).muted();
+                if ui.text_input(&mut state.label).w_fill().changed() {
                     log.push("control/label", state.label.clone());
                 }
             });
         }
 
         if matches!(id, StoryId::TextInputStates | StoryId::ComboboxSearch) {
-            ui.row().w_fill().gap(12).items_center().children(|ui| {
-                ui.text("Placeholder").w(100).muted();
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Placeholder").w(112).muted();
                 if ui
                     .text_input(&mut state.placeholder)
-                    .small()
                     .w_fill()
                     .changed()
                 {
@@ -1574,6 +2457,379 @@ pub fn render_controls(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log
                     .changed()
                 {
                     log.push("control/volume", format!("{:.0}", state.volume));
+                }
+            });
+        }
+
+        if id == StoryId::ImageStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Pattern").w(100).muted();
+                if ui.select(&mut state.image_pattern, &IMAGE_PATTERNS).small().changed() {
+                    state.sample_svg = make_sample_bitmap(state.image_pattern);
+                    log.push("control/image_pattern", format!("{}", state.image_pattern));
+                }
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Width").w(100).muted();
+                ui.slider(&mut state.image_width, 64.0..=400.0).step(4.0).w_fill();
+                ui.text(format_args!("{:.0}", state.image_width)).mono();
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Height").w(100).muted();
+                ui.slider(&mut state.image_height, 48.0..=280.0).step(4.0).w_fill();
+                ui.text(format_args!("{:.0}", state.image_height)).mono();
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Radius").w(100).muted();
+                ui.slider(&mut state.image_radius, 0.0..=48.0).step(1.0).w_fill();
+                ui.text(format_args!("{:.0}", state.image_radius)).mono();
+            });
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Alt text").w(112).muted();
+                ui.text_input(&mut state.image_alt).w_fill();
+            });
+        }
+
+        if id == StoryId::CanvasStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Height").w(100).muted();
+                ui.slider(&mut state.canvas_height, 60.0..=260.0).step(4.0).w_fill();
+                ui.text(format_args!("{:.0}", state.canvas_height)).mono();
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Bars").w(100).muted();
+                ui.number_input(&mut state.canvas_bars, 2..=32).small().w(120);
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Gap").w(100).muted();
+                ui.slider(&mut state.canvas_gap, 2.0..=16.0).step(1.0).w_fill();
+                ui.text(format_args!("{:.0}", state.canvas_gap)).mono();
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Radius").w(100).muted();
+                ui.slider(&mut state.canvas_radius, 0.0..=16.0).step(1.0).w_fill();
+                ui.text(format_args!("{:.0}", state.canvas_radius)).mono();
+            });
+        }
+
+        if id == StoryId::ListStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Height").w(100).muted();
+                ui.slider(&mut state.list_height, 120.0..=360.0).step(10.0).w_fill();
+                ui.text(format_args!("{:.0}", state.list_height)).mono();
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Row height").w(100).muted();
+                ui.slider(&mut state.list_row_height, 24.0..=56.0).step(2.0).w_fill();
+                ui.text(format_args!("{:.0}", state.list_row_height)).mono();
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Items").w(100).muted();
+                ui.number_input(&mut state.list_count, 5..=5000).small().w(120);
+            });
+        }
+
+        if id == StoryId::ScrollStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Height").w(100).muted();
+                ui.slider(&mut state.scroll_height, 100.0..=320.0).step(10.0).w_fill();
+                ui.text(format_args!("{:.0}", state.scroll_height)).mono();
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Items").w(100).muted();
+                ui.number_input(&mut state.scroll_count, 5..=50).small().w(120);
+            });
+        }
+
+        if id == StoryId::FloatingPanelStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Width").w(100).muted();
+                ui.slider(&mut state.panel_width, 180.0..=380.0).step(10.0).w_fill();
+                ui.text(format_args!("{:.0}", state.panel_width)).mono();
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Position").w(100).muted();
+                if ui.button("Reset position").small().outline().clicked() {
+                    state.panel_at = (20.0, 20.0);
+                    log.push("control/panel_reset", "20,20");
+                }
+            });
+        }
+
+        if id == StoryId::DragStory && !state.dropped_items.is_empty() {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Dropped").w(100).muted();
+                if ui.button("Clear items").small().outline().clicked() {
+                    state.dropped_items.clear();
+                    log.push("control/drag_clear", "cleared");
+                }
+            });
+        }
+
+        if matches!(
+            id,
+            StoryId::TypographyScale | StoryId::RichTextStory | StoryId::AvatarStory | StoryId::FormStory
+        ) {
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text(if id == StoryId::AvatarStory { "Name" } else { "Title" }).w(112).muted();
+                ui.text_input(&mut state.label).w_fill();
+            });
+        }
+
+        if matches!(id, StoryId::TypographyScale | StoryId::RichTextStory) {
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Body text").w(112).muted();
+                ui.text_input(&mut state.custom_text).w_fill();
+            });
+        }
+
+        if id == StoryId::AvatarStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Size").w(100).muted();
+                ui.slider(&mut state.avatar_size, 24.0..=80.0).step(2.0).w_fill();
+                ui.text(format_args!("{:.0}px", state.avatar_size)).mono();
+            });
+        }
+
+        if id == StoryId::IconGallery {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Icon size").w(100).muted();
+                ui.slider(&mut state.icon_size, 12.0..=40.0).step(1.0).w_fill();
+                ui.text(format_args!("{:.0}px", state.icon_size)).mono();
+            });
+        }
+
+        if id == StoryId::EmptyState {
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Title").w(112).muted();
+                ui.text_input(&mut state.empty_title).w_fill();
+            });
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Description").w(112).muted();
+                ui.text_input(&mut state.empty_desc).w_fill();
+            });
+        }
+
+        if id == StoryId::MarqueeStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Duration").w(100).muted();
+                ui.slider(&mut state.marquee_duration, 4.0..=30.0).step(1.0).w_fill();
+                ui.text(format_args!("{:.0}s", state.marquee_duration)).mono();
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Gap").w(100).muted();
+                ui.slider(&mut state.marquee_gap, 4.0..=32.0).step(2.0).w_fill();
+                ui.text(format_args!("{:.0}px", state.marquee_gap)).mono();
+            });
+        }
+
+        if id == StoryId::ResizableStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Split width").w(100).muted();
+                ui.slider(&mut state.split_width, 100.0..=360.0).step(4.0).w_fill();
+                ui.text(format_args!("{:.0}px", state.split_width)).mono();
+            });
+        }
+
+        if id == StoryId::PaginationStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Page").w(100).muted();
+                ui.number_input(&mut state.page, 1..=10).small().w(120);
+            });
+        }
+
+        if id == StoryId::TabsStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Active tab").w(100).muted();
+                ui.number_input(&mut state.tab, 0..=3).small().w(120);
+            });
+        }
+
+        if id == StoryId::RadioPlan {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Plan index").w(100).muted();
+                ui.number_input(&mut state.plan, 0..=2).small().w(120);
+            });
+        }
+
+        if id == StoryId::SegmentedSwitch {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("View index").w(100).muted();
+                ui.number_input(&mut state.view, 0..=2).small().w(120);
+            });
+        }
+
+        if id == StoryId::SidebarStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Active page").w(100).muted();
+                ui.number_input(&mut state.sidebar_page, 0..=2).small().w(120);
+            });
+        }
+
+        if id == StoryId::ColorPickerStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Color").w(100).muted();
+                if ui.button("Reset blue").small().outline().clicked() {
+                    state.color = Color::hex(0x2563eb);
+                    log.push("control/color_reset", "#2563eb");
+                }
+            });
+        }
+
+        if id == StoryId::CalendarStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Date").w(100).muted();
+                if ui.button("Today").small().outline().clicked() {
+                    state.day = Some(Date::today());
+                    log.push("control/calendar_today", "today");
+                }
+            });
+        }
+
+        if id == StoryId::ReorderableStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Order").w(100).muted();
+                if ui.button("Reset order").small().outline().clicked() {
+                    state.tasks = vec![
+                        "Design tokens",
+                        "Button variants",
+                        "Accessibility audit",
+                        "Snapshot tests",
+                    ];
+                    log.push("control/tasks_reset", "reset");
+                }
+            });
+        }
+
+        if id == StoryId::EditorStory {
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Placeholder").w(112).muted();
+                ui.text_input(&mut state.placeholder).w_fill();
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Document").w(100).muted();
+                if ui.button("Clear editor").small().outline().clicked() {
+                    state.editor_doc.clear();
+                    log.push("control/editor_clear", "cleared");
+                }
+            });
+        }
+
+        if matches!(id, StoryId::AlertDialogStory | StoryId::DrawerStory | StoryId::TooltipAndPopover) {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Open").w(100).muted();
+                if id == StoryId::AlertDialogStory {
+                    ui.switch(&mut state.alert_dialog_open, "");
+                } else if id == StoryId::DrawerStory {
+                    ui.switch(&mut state.drawer_open, "");
+                } else {
+                    ui.switch(&mut state.dialog_open, "");
+                }
+            });
+        }
+
+        if id == StoryId::WaveformStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Playing").w(100).muted();
+                ui.switch(&mut state.wave_playing, "");
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Height").w(100).muted();
+                ui.slider(&mut state.wave_height, 48.0..=200.0).step(4.0).w_fill();
+                ui.text(format_args!("{:.0}px", state.wave_height)).mono();
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Speed").w(100).muted();
+                ui.slider(&mut state.wave_speed, 0.5..=6.0).step(0.5).w_fill();
+                ui.text(format_args!("{:.1}x", state.wave_speed)).mono();
+            });
+        }
+
+        if id == StoryId::CellsStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Pattern").w(100).muted();
+                if ui.button("Shuffle").small().outline().clicked() {
+                    state.cells_seed = state.cells_seed.wrapping_add(1);
+                    log.push("control/cells_shuffle", format!("seed = {}", state.cells_seed));
+                }
+            });
+        }
+
+        if id == StoryId::CodeBlockStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Line numbers").w(100).muted();
+                ui.switch(&mut state.code_line_numbers, "");
+            });
+        }
+
+        if matches!(id, StoryId::MarkerAndItemStory | StoryId::BarChartStory) {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Tone").w(100).muted();
+                ui.select(&mut state.tone, &TONES).small();
+            });
+        }
+
+        if id == StoryId::BarChartStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Height").w(100).muted();
+                ui.slider(&mut state.chart_height, 80.0..=260.0).step(10.0).w_fill();
+                ui.text(format_args!("{:.0}px", state.chart_height)).mono();
+            });
+        }
+
+        if id == StoryId::ChatStory && !state.attachment_visible {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Attachment").w(100).muted();
+                if ui.button("Restore file").small().outline().clicked() {
+                    state.attachment_visible = true;
+                }
+            });
+        }
+
+        if matches!(id, StoryId::InputOtpStory | StoryId::InputGroupStory) {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Disabled").w(100).muted();
+                ui.switch(&mut state.disabled, "");
+            });
+        }
+
+        if matches!(
+            id,
+            StoryId::TraceStory
+                | StoryId::CarouselStory
+                | StoryId::CommandPaletteStory
+                | StoryId::QuestionnaireStory
+        ) {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Actions").w(100).muted();
+                if ui.button("Reset story state").small().outline().clicked() {
+                    *state = StoryState::default();
+                    log.push("control/reset", Story::get(id).slug);
+                }
+            });
+        }
+
+        if matches!(
+            id,
+            StoryId::ToggleGroupToolbar
+                | StoryId::KbdShortcuts
+                | StoryId::DescriptionListStory
+                | StoryId::ToastStory
+                | StoryId::TransitionsStory
+                | StoryId::BreadcrumbStory
+                | StoryId::AccordionStory
+                | StoryId::CollapsibleStory
+                | StoryId::TableStory
+                | StoryId::TreeStory
+                | StoryId::MenuStory
+                | StoryId::MenuBarStory
+                | StoryId::ScriptsStory
+        ) {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Actions").w(100).muted();
+                if ui.button("Reset story state").small().outline().clicked() {
+                    *state = StoryState::default();
+                    log.push("control/reset", Story::get(id).slug);
                 }
             });
         }

@@ -26,7 +26,7 @@ impl App for Page {
                 .children_with_response(|_| {})
                 .1
                 .rect();
-            ui.row().items_baseline().gap(8).children(|ui| {
+            ui.row().flex_nowrap().items_baseline().gap(8).children(|ui| {
                 ui.title("Total");
                 ui.text("items").text_sm();
                 let mut value = String::from("42");
@@ -92,7 +92,7 @@ struct More {
 impl App for More {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.column().w(300).gap(8).children(|ui| {
-            ui.row().w(200).gap(8).children(|ui| {
+            ui.row().flex_nowrap().w(200).gap(8).children(|ui| {
                 let name = ui.text("report-final-version.pdf").truncate();
                 self.name = name.layout_priority(1.0).selectable().response().rect();
                 let path = ui.text("/Users/ada/Documents/work/2026/reports");
@@ -378,4 +378,72 @@ fn kept_label_layouts_match_fresh_ones_as_labels_change() {
             assert!(heights[0] > heights[1], "{case:?}: {heights:?}");
         }
     }
+}
+
+#[test]
+fn ui_row_wraps_by_default_and_flex_nowrap_opts_out() {
+    #[derive(Default)]
+    struct WrapCheck {
+        a: Rect,
+        b: Rect,
+        c: Rect,
+        d: Rect,
+    }
+    impl App for WrapCheck {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            ui.column().w(200).gap(8).children(|ui| {
+                ui.row().w_fill().gap(8).children(|ui| {
+                    self.a = ui.row().size(120, 20).children_with_response(|_| {}).1.rect();
+                    self.b = ui.row().size(120, 20).children_with_response(|_| {}).1.rect();
+                });
+                ui.row().flex_nowrap().w_fill().gap(8).children(|ui| {
+                    self.c = ui.row().size(120, 20).children_with_response(|_| {}).1.rect();
+                    self.d = ui.row().size(120, 20).children_with_response(|_| {}).1.rect();
+                });
+            });
+        }
+    }
+    let mut h = sized(WrapCheck::default(), 300.0, 200.0);
+    h.frame();
+    assert!(h.app.b.y > h.app.a.y, "ui.row() wraps by default: {:?} {:?}", h.app.a, h.app.b);
+    assert_eq!(h.app.c.y, h.app.d.y, "flex_nowrap keeps children on one line");
+}
+
+#[test]
+fn breakpoint_matches_tailwind_thresholds() {
+    use guirs::Breakpoint;
+    assert_eq!(Breakpoint::from_width(390.0), Breakpoint::Xs);
+    assert_eq!(Breakpoint::from_width(640.0), Breakpoint::Sm);
+    assert_eq!(Breakpoint::from_width(768.0), Breakpoint::Md);
+    assert_eq!(Breakpoint::from_width(1024.0), Breakpoint::Lg);
+    assert_eq!(Breakpoint::from_width(1280.0), Breakpoint::Xl);
+    assert_eq!(Breakpoint::from_width(1536.0), Breakpoint::Xxl);
+    assert!(Breakpoint::Lg.at_least(Breakpoint::Md));
+    assert!(!Breakpoint::Sm.at_least(Breakpoint::Md));
+}
+
+#[test]
+fn w_pct_h_pct_and_flex_shorthands_lay_out_correctly() {
+    #[derive(Default)]
+    struct PctFlex {
+        half: Rect,
+        grow: Rect,
+        fixed: Rect,
+    }
+    impl App for PctFlex {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            ui.column().w(400).h(200).gap(0).children(|ui| {
+                self.half = ui.row().w_pct(0.5).h_pct(0.25).children_with_response(|_| {}).1.rect();
+                ui.row().flex_nowrap().w_fill().gap(0).children(|ui| {
+                    self.fixed = ui.row().flex_none().size(100, 20).children_with_response(|_| {}).1.rect();
+                    self.grow = ui.row().flex_1().h(20).children_with_response(|_| {}).1.rect();
+                });
+            });
+        }
+    }
+    let mut h = sized(PctFlex::default(), 400.0, 200.0);
+    h.frame();
+    assert_eq!((h.app.half.w, h.app.half.h), (200.0, 50.0));
+    assert_eq!(h.app.fixed.w, 100.0);
+    assert_eq!(h.app.grow.w, 300.0);
 }

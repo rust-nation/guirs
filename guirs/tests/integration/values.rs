@@ -206,7 +206,7 @@ fn a_taller_slider_extends_its_hit_area_without_changing_its_ink() {
 
     impl App for Slider {
         fn ui(&mut self, ui: &mut Ui<'_>) {
-            let (_, row) = ui.row().w_fill().h(48).children_with_response(|ui| {
+            let (_, row) = ui.row().flex_nowrap().w_fill().h(48).children_with_response(|ui| {
                 ui.slider(&mut self.value, 0..=100)
                     .w(216)
                     .when_some(self.height, |slider, height| slider.min_h(height))

@@ -166,7 +166,8 @@ macro_rules! t {
 }
 pub use offscreen::Offscreen;
 pub use style::{
-    Align, BorderStyle, BoxShadow, Direction, Edges, Gradient, Inset, Length, Shadow, Sizing, Style,
+    Align, BorderStyle, BoxShadow, Breakpoint, Direction, Edges, Gradient, Inset, Length, Shadow,
+    Sizing, Style,
 };
 pub use theme::{BaseColor, Theme};
 pub use ui::ImageError;
@@ -177,6 +178,9 @@ pub use ui::{
     DatePicker, DateRangePicker, DescriptionItem, DescriptionList, DescriptionListUi, Dialog,
     Divider, Drawer, DropTarget, DropdownMenu, Editor, Element, Empty, Field, FloatingPanel, Form,
     HoverCard, Icon, Indicator, Join, Skeleton, Stat,
+    Attachment, Bubble, InputGroup, InputOtp, Message,
+    CodeBlock, Item, Marker, Trace,
+    BarChart, Carousel, CommandPalette, Questionnaire,
     IconCategory, IconName, IconSource, Image, Ime, Kbd, KeyedList, List, Marquee, Menu, MenuBar,
     MenuItem,
     Num, NumberInput, Pagination, Painter, Popover, Progress, Radio, RadioGroup, RadioGroupUi,

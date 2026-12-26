@@ -227,8 +227,7 @@ impl<'a> Join<'_, 'a> {
             base.gap(0.0)
                 .bg(theme.surface)
                 .rounded(theme.radius)
-                .border(1.0, theme.border)
-                .overflow_hidden(),
+                .border(1.0, theme.border),
             Content::Box,
         );
         let id = self.ui.next_id(Kind::Container);

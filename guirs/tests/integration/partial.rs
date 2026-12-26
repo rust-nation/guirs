@@ -563,15 +563,15 @@ fn a_virtual_list_keeps_copying_across_rows() {
     struct Rows;
     impl App for Rows {
         fn ui(&mut self, ui: &mut Ui<'_>) {
-            ui.row().w_fill().h(32).px(12).children(|ui| {
+            ui.row().flex_nowrap().w_fill().h(32).px(12).children(|ui| {
                 ui.text("Header");
             });
             ui.list(1000).row_height(28.7).fill().show(|ui, i| {
-                ui.row().fill().px(12).bg_surface().shadow_sm().children(|ui| {
+                ui.row().flex_nowrap().fill().px(12).bg_surface().shadow_sm().children(|ui| {
                     ui.text(format_args!("第 {i} 行 Row"));
                 });
             });
-            ui.row().w_fill().h(24).px(12).children(|ui| {
+            ui.row().flex_nowrap().w_fill().h(24).px(12).children(|ui| {
                 ui.text("Footer");
             });
         }

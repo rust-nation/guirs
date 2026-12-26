@@ -21,25 +21,26 @@ use crate::region::{self, Region};
 /// The GPU presenter. Created only when a compatible adapter, device and `COPY_DST`-capable
 /// surface can be obtained; see [`Self::new`].
 pub(crate) struct Presenter {
+    /// A staging buffer the CPU pixels are uploaded into, resized with the surface.
+    staging: wgpu::Buffer,
+    /// Dropped before `device` and `instance`.
+    surface: wgpu::Surface<'static>,
+    queue: wgpu::Queue,
+    device: wgpu::Device,
     #[allow(dead_code)]
     instance: wgpu::Instance,
-    device: wgpu::Device,
-    queue: wgpu::Queue,
-    surface: wgpu::Surface<'static>,
+    /// Whether frames keep per-pixel alpha; see [`Self::set_transparent`].
+    transparent: bool,
     /// The surface format the swapchain uses.
     format: wgpu::TextureFormat,
     /// Whether the surface supports `CompositeAlphaMode::PreMultiplied`.
     supports_premultiplied_alpha: bool,
-    /// Whether frames keep per-pixel alpha; see [`Self::set_transparent`].
-    transparent: bool,
     /// At least 1, in physical pixels.
     width: u32,
     height: u32,
     /// Row stride of `staging` and `upload` in bytes; a multiple of
     /// [`wgpu::COPY_BYTES_PER_ROW_ALIGNMENT`].
     bytes_per_row: u32,
-    /// A staging buffer the CPU pixels are uploaded into, resized with the surface.
-    staging: wgpu::Buffer,
     /// True after creation, resize, or surface recovery so the whole buffer is uploaded once.
     staging_dirty: bool,
     /// `0xAARRGGBB` pixels in rows, retained across frames on the CPU.
@@ -57,8 +58,15 @@ impl Presenter {
     /// the surface does not support `COPY_DST` uploads, so the caller can fall back to the
     /// software presenter.
     pub(crate) fn new(window: &Arc<Window>) -> Result<Self, String> {
-        let instance =
-            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+        // On Windows, avoid probing multiple primary backends (Vulkan + DX12) simultaneously
+        // when `WGPU_BACKEND` is unset, which can trigger an access violation (0xC0000005) during
+        // instance/surface setup on some drivers.
+        #[cfg(windows)]
+        if std::env::var_os("WGPU_BACKEND").is_none() {
+            descriptor.backends = wgpu::Backends::DX12;
+        }
+        let instance = wgpu::Instance::new(descriptor);
         let surface = instance.create_surface(window.clone()).map_err(|e| e.to_string())?;
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::LowPower,

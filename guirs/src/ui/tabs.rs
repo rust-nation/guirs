@@ -130,7 +130,7 @@ impl<V: PartialEq + Clone, T: Display> Widget for Tabs<'_, V, T> {
         let pad = if line { 0.0 } else { 3.0 };
         let style = Style::stack().h(t.control_height);
         let style = if line {
-            style.rounded(t.radius_sm)
+            style.border_b(1.0, t.border)
         } else {
             style.bg(t.muted).rounded(t.radius)
         };

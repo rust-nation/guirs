@@ -275,7 +275,7 @@ struct Panned {
 
 impl App for Panned {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.row().w_fill().gap(0).children(|ui| {
+        ui.row().flex_nowrap().w_fill().gap(0).children(|ui| {
             ui.column().w(40).children(|_| {});
             let mut table = |ui: &mut Ui<'_>| {
                 let columns = [
