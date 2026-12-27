@@ -12,6 +12,7 @@ members = [
     "site-live",
     "mobile-gallery",
     "storybook",
+    "guirs-cli",
 ]
 
 [workspace.package]
@@ -151,3 +152,4 @@ lto = "fat"
 codegen-units = 1
 strip = true
 panic = "abort"
+
