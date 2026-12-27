@@ -17,9 +17,11 @@
 
 GUIRS is a native UI framework for Rust desktop applications. It renders entirely on the CPU, requires no GPU, and an 800×600 window uses only 28 MB of memory.
 
-<p>
-  <img src="docs/images/gallery-light.png" width="49%" alt="The widget gallery in the light theme">
-  <img src="docs/images/gallery-dark.png" width="49%" alt="The widget gallery in the dark theme">
+<p align="center">
+  <img src="docs/images/storybook-inputs-dark.png" width="24%" alt="GUIRS Storybook: Inputs, OTP, InputGroup and Stats">
+  <img src="docs/images/storybook-code-dark.png" width="24%" alt="GUIRS Storybook: CodeBlock, Trace, Marker and Chat">
+  <img src="docs/images/storybook-nav-dark.png" width="24%" alt="GUIRS Storybook: Navigation components">
+  <img src="docs/images/storybook-media-dark.png" width="24%" alt="GUIRS Storybook: Media and layout components">
 </p>
 
 > **GUIRS 0.3** is the current release series. Support for each platform is listed under [Platforms](#platforms).
@@ -37,7 +39,7 @@ GUIRS is a native UI framework for Rust desktop applications. It renders entirel
 
 ```toml
 [dependencies]
-guirs = "0.3.0"
+guirs = "0.1.0"
 ```
 
 ```rust
@@ -123,7 +125,7 @@ GUIRS draws frames on the CPU and presents them with `softbuffer` by default. En
 
 ```toml
 [dependencies]
-guirs = { version = "0.3.0", features = ["gpu"] }
+guirs = { version = "0.1.0", features = ["gpu"] }
 ```
 
 ```rust

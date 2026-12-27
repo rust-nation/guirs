@@ -1,8 +1,5 @@
 <div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
-    <img src="docs/images/logo.svg" width="72" alt="GUIRS">
-  </picture>
+  <img src="docs/images/icon-256.png" width="96" alt="GUIRS">
   <h1>GUIRS</h1>
   <p>原生 Rust 桌面应用框架，完全在 CPU 上渲染。</p>
   <p>
@@ -20,9 +17,11 @@
 
 GUIRS 是用于 Rust 桌面应用的原生界面框架。它完全在 CPU 上渲染，不依赖 GPU，一个 800×600 的窗口仅占用 28 MB 内存。
 
-<p>
-  <img src="docs/images/gallery-light.png" width="49%" alt="浅色主题下的组件一览">
-  <img src="docs/images/gallery-dark.png" width="49%" alt="深色主题下的组件一览">
+<p align="center">
+  <img src="docs/images/storybook-inputs-dark.png" width="24%" alt="GUIRS Storybook: 输入组件、OTP、InputGroup 与统计卡片">
+  <img src="docs/images/storybook-code-dark.png" width="24%" alt="GUIRS Storybook: 代码块、执行追踪、标记与聊天组件">
+  <img src="docs/images/storybook-nav-dark.png" width="24%" alt="GUIRS Storybook: 导航组件">
+  <img src="docs/images/storybook-media-dark.png" width="24%" alt="GUIRS Storybook: 媒体与布局组件">
 </p>
 
 > **GUIRS 0.3** 是当前版本系列。各平台的支持情况见[平台](#平台)。
@@ -40,7 +39,7 @@ GUIRS 是用于 Rust 桌面应用的原生界面框架。它完全在 CPU 上渲
 
 ```toml
 [dependencies]
-guirs = "0.3.0"
+guirs = "0.1.0"
 ```
 
 ```rust
