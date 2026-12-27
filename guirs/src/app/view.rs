@@ -647,14 +647,36 @@ impl View {
             window.set_window_level(window_level(always_on_top));
         }
         if let Some((w, h)) = output.window_min_size.filter(|_| !MOBILE) {
-            window.set_min_inner_size(Some(LogicalSize::new(w, h)));
+            self.options.min_size = Some((w, h));
+            if self.options.resizable {
+                window.set_min_inner_size(Some(LogicalSize::new(w, h)));
+            }
         }
         if let Some((w, h)) = output.window_max_size.filter(|_| !MOBILE) {
-            window.set_max_inner_size(Some(LogicalSize::new(w, h)));
+            self.options.max_size = Some((w, h));
+            if self.options.resizable {
+                window.set_max_inner_size(Some(LogicalSize::new(w, h)));
+            }
         }
         if let Some(resizable) = output.window_resizable.filter(|_| !MOBILE) {
             self.options.resizable = resizable;
-            window.set_resizable(resizable);
+            if resizable {
+                let min = self.options.min_size.map(|(w, h)| LogicalSize::new(w, h));
+                let max = self.options.max_size.map(|(w, h)| LogicalSize::new(w, h));
+                window.set_min_inner_size(min);
+                window.set_max_inner_size(max);
+                window.set_resizable(true);
+            } else {
+                // Pin min/max to the current inner size so Windows (WM_GETMINMAXINFO), macOS
+                // (contentMinSize/contentMaxSize), X11 (WM_NORMAL_HINTS), and Wayland
+                // (xdg_toplevel min/max) all enforce the lock even when set_resizable(false) is
+                // ignored by the compositor or frame style.
+                self.edge = None;
+                let size = window.inner_size().to_logical::<f32>(window.scale_factor());
+                window.set_min_inner_size(Some(size));
+                window.set_max_inner_size(Some(size));
+                window.set_resizable(false);
+            }
         }
         if let Some(decorations) = output.window_decorations.filter(|_| !MOBILE) {
             self.options.decorations = decorations;
@@ -907,14 +929,11 @@ impl View {
         let maximized = !MOBILE && platform::is_maximized(window);
         let fullscreen = !MOBILE && window.fullscreen().is_some();
         let decorated = window.is_decorated();
-        let resizable = window.is_resizable();
         self.ctx.set_window_maximized(maximized);
         self.ctx.window_fullscreen = fullscreen;
         self.ctx.window_decorations = decorated;
-        self.ctx.window_resizable = resizable;
         self.options.fullscreen = fullscreen;
         self.options.decorations = decorated;
-        self.options.resizable = resizable;
     }
 
     /// Whether a press on an edge resizes the window: one without decorations that the user may
@@ -1204,7 +1223,7 @@ impl View {
                 button: MouseButton::Left,
                 ..
             } => {
-                if let Some(edge) = self.edge {
+                if let Some(edge) = self.edge.filter(|_| self.options.resizable) {
                     if state == ElementState::Pressed
                         && let Some(window) = self.window()
                     {
