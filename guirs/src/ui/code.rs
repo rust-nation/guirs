@@ -8,8 +8,10 @@ use std::fmt::Display;
 
 use guirs_render::Color;
 
-use super::{IconName, Tone, Ui};
+use super::{IconName, Kind, Spec, Tone, Ui};
 use crate::input::CursorIcon;
+use crate::style::Style;
+use crate::theme::readable;
 use crate::Theme;
 
 /// Maps a semantic [`Tone`] to its foreground/accent color from `theme`.
@@ -370,6 +372,8 @@ impl Marker<'_, '_> {
         let color = tone_color(&theme, self.tone);
         let line_color = color.alpha(0.4);
         let pill_bg = color.alpha(0.12);
+        let pill_bg_opaque = theme.surface.mix(color, 0.12);
+        let pill_text = readable(color, pill_bg_opaque, theme.foreground);
         let pill_border = color.alpha(0.35);
 
         self.ui
@@ -392,7 +396,7 @@ impl Marker<'_, '_> {
                     .border(1.0, pill_border)
                     .children(|ui| {
                         if let Some(icon) = self.icon {
-                            ui.icon(icon).size(12.0).text_color(color);
+                            ui.icon(icon).size(12.0).text_color(pill_text);
                         } else {
                             ui.row()
                                 .w(6.0)
@@ -404,7 +408,7 @@ impl Marker<'_, '_> {
                         ui.text(&self.label)
                             .text_xs()
                             .font_medium()
-                            .text_color(color);
+                            .text_color(pill_text);
                     });
                 ui.row().w_fill().h(1.0).bg(line_color);
             });
@@ -465,12 +469,11 @@ impl Item<'_, '_> {
         self
     }
 
-    /// Renders the item row and returns `true` when it was clicked.
+    /// Renders the item row and returns `true` when it was clicked or activated via keyboard.
     pub fn show(self) -> bool {
-        let theme = self.ui.theme();
-        let (_, response) = self
-            .ui
-            .row()
+        let ui = self.ui;
+        let theme = ui.theme();
+        let base = Style::row()
             .w_fill()
             .flex_nowrap()
             .items_center()
@@ -481,48 +484,64 @@ impl Item<'_, '_> {
             .bg(theme.surface)
             .rounded(theme.radius)
             .border(1.0, theme.border)
-            .cursor(CursorIcon::Pointer)
-            .hover(|s| s.bg(theme.muted).border(1.0, theme.border_strong))
-            .children_with_response(|ui| {
-                ui.row()
-                    .w_fill()
-                    .flex_nowrap()
-                    .items_center()
-                    .gap(10)
-                    .children(|ui| {
-                        if let Some(icon) = self.icon {
-                            ui.icon(icon).size(16.0).text_color(theme.muted_foreground);
-                        }
-                        ui.column()
-                            .w_fill()
-                            .gap(2)
-                            .children(|ui| {
-                                ui.text(&self.title)
-                                    .font_medium()
-                                    .text_color(theme.foreground);
-                                if let Some(desc) = &self.description {
-                                    ui.text(desc).text_sm().muted();
-                                }
-                            });
-                    });
-
-                if self.badge.is_some() || self.trailing.is_some() {
-                    ui.row()
-                        .shrink_0()
-                        .flex_nowrap()
-                        .items_center()
-                        .gap(8)
+            .cursor(CursorIcon::Pointer);
+        let c = ui.chrome_with(Spec::default(), Kind::Button, accesskit::Role::Button, base);
+        let id = c.id;
+        let activated = c.response.clicked || c.activated;
+        let styled = if c.response.hovered {
+            base.bg(theme.muted).border(1.0, theme.border_strong)
+        } else {
+            base
+        };
+        ui.restyle(&c, styled.focus_ring(&theme, c.ring));
+        ui.nested(id, |ui| {
+            ui.row()
+                .w_fill()
+                .flex_nowrap()
+                .items_center()
+                .gap(10)
+                .children(|ui| {
+                    if let Some(icon) = self.icon {
+                        ui.icon(icon).size(16.0).text_color(theme.muted_foreground);
+                    }
+                    ui.column()
+                        .w_fill()
+                        .gap(2)
                         .children(|ui| {
-                            if let Some(badge) = &self.badge {
-                                ui.badge(badge).tone(Tone::Neutral);
-                            }
-                            if let Some(trailing) = &self.trailing {
-                                ui.text(trailing).text_sm().muted();
+                            ui.text(&self.title)
+                                .font_medium()
+                                .text_color(theme.foreground);
+                            if let Some(desc) = &self.description {
+                                ui.text(desc).text_sm().muted();
                             }
                         });
-                }
-            });
+                });
 
-        response.clicked()
+            if self.badge.is_some() || self.trailing.is_some() {
+                ui.row()
+                    .shrink_0()
+                    .flex_nowrap()
+                    .items_center()
+                    .gap(8)
+                    .children(|ui| {
+                        if let Some(badge) = &self.badge {
+                            ui.badge(badge).tone(Tone::Neutral);
+                        }
+                        if let Some(trailing) = &self.trailing {
+                            ui.text(trailing).text_sm().muted();
+                        }
+                    });
+            }
+        });
+        let label = ui.push_text(&self.title);
+        let desc = self.description.as_deref().map(|d| ui.push_text(d));
+        ui.end(c, |a| {
+            a.label = label;
+            if let Some(desc) = desc {
+                a.description = desc;
+            }
+        });
+
+        activated
     }
 }

@@ -25,6 +25,8 @@ const WIDTH: f32 = 280.0;
 const MIN_SIZE: (f32, f32) = (160.0, 96.0);
 /// The keys that move a focused title bar, or with Shift resize the panel.
 const KEYS: [Key; 4] = [Key::Left, Key::Right, Key::Up, Key::Down];
+/// The keys claimed when a panel is closable.
+const CLOSABLE_KEYS: [Key; 5] = [Key::Left, Key::Right, Key::Up, Key::Down, Key::Escape];
 
 /// The sides and corners of a panel the user resizes by: where each is, as `-1` for the start of
 /// an axis (left, top), `1` for its end and `0` between, and the cursor over it.
@@ -181,7 +183,15 @@ impl<'u, 'a> FloatingPanel<'u, 'a> {
             min,
         };
         let title_id = id.with("title");
-        let (focused, ring) = ui.take_focus(title_id, KeySet::of(&KEYS));
+        let keys = if closable {
+            KeySet::of(&CLOSABLE_KEYS)
+        } else {
+            KeySet::of(&KEYS)
+        };
+        let (focused, ring) = ui.take_focus(title_id, keys);
+        let escape_closed = closable
+            && focused
+            && ui.ctx.input.widget_keys().contains(&Key::Escape);
         ui.panel_moved(id, title_id, focused, &mut placed);
         if placed.size.is_some() {
             ui.panel_resized(id, &mut placed);
@@ -218,7 +228,7 @@ impl<'u, 'a> FloatingPanel<'u, 'a> {
         let mut response = ui.respond(panel);
         response.pressed = ui.ctx.active.is_some_and(|a| ui.within(panel, widgets, Some(a)));
         response.hovered = ui.within(panel, widgets, ui.ctx.hovered());
-        response.closed = closed;
+        response.closed = closed || escape_closed;
         let access = ui.describe(panel, node, accesskit::Role::Dialog);
         if let Some(title) = title {
             access.label = title;

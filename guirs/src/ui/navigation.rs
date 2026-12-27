@@ -8,9 +8,9 @@ use std::fmt::Display;
 
 use guirs_render::Rect;
 
-use super::{IconName, Tone, Ui};
+use super::{IconName, Kind, Spec, Tone, Ui};
 use crate::input::CursorIcon;
-use crate::style::Sizing;
+use crate::style::{Sizing, Style};
 
 /// A slide carousel with previous/next buttons and clickable dot indicators.
 /// Created with [`Ui::carousel`].
@@ -81,29 +81,60 @@ impl<'a> Carousel<'_, 'a> {
                             for i in 0..self.count {
                                 let active = i == current;
                                 let width = if active { 18.0 } else { 8.0 };
+                                let hit_w = if active { 28.0 } else { 24.0 };
                                 let fill = if active {
                                     theme.accent
                                 } else {
-                                    theme.muted_foreground.alpha(0.35)
+                                    theme.muted_foreground.alpha(0.45)
                                 };
                                 let hover_fill = if active {
                                     theme.accent
                                 } else {
-                                    theme.muted_foreground.alpha(0.6)
+                                    theme.muted_foreground.alpha(0.75)
                                 };
-                                let (_, resp) = ui.key(i, |ui| {
-                                    ui.row()
-                                        .w(width)
-                                        .h(8.0)
-                                        .rounded(4.0)
-                                        .bg(fill)
-                                        .hover(|s| s.bg(hover_fill))
-                                        .children_with_response(|_| {})
+                                let activated = ui.key(i, |ui| {
+                                    let base = Style::row()
+                                        .w(hit_w)
+                                        .h(24.0)
+                                        .items_center()
+                                        .justify_center()
+                                        .rounded(theme.radius)
+                                        .cursor(CursorIcon::Pointer);
+                                    let c = ui.chrome_with(
+                                        Spec::default(),
+                                        Kind::Button,
+                                        accesskit::Role::Button,
+                                        base,
+                                    );
+                                    let id = c.id;
+                                    let clicked = c.response.clicked || c.activated;
+                                    let dot_fill = if c.response.hovered {
+                                        hover_fill
+                                    } else {
+                                        fill
+                                    };
+                                    ui.restyle(&c, base.focus_ring(&theme, c.ring));
+                                    ui.nested(id, |ui| {
+                                        ui.row()
+                                            .w(width)
+                                            .h(8.0)
+                                            .rounded(4.0)
+                                            .bg(dot_fill);
+                                    });
+                                    let label = ui.push_text(format_args!(
+                                        "Slide {} of {}",
+                                        i + 1,
+                                        self.count
+                                    ));
+                                    ui.end(c, |a| {
+                                        a.label = label;
+                                        a.selected = Some(active);
+                                        a.position_in_set = Some(i);
+                                        a.size_of_set = Some(self.count);
+                                    });
+                                    clicked
                                 });
-                                if resp.hovered() {
-                                    ui.set_cursor(CursorIcon::Pointer);
-                                }
-                                if resp.clicked() && !active {
+                                if activated && !active {
                                     next_index = Some(i);
                                 }
                             }
@@ -186,8 +217,21 @@ impl BarChart<'_, '_> {
             .fold(0.0_f32, f32::max);
         let scale = if max_val > 0.0 { max_val } else { 1.0 };
 
+        let summary = if self.bars.is_empty() {
+            String::from("No data")
+        } else {
+            self.bars
+                .iter()
+                .map(|(label, value)| format!("{label}: {value}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+
         self.ui.column().w_fill().gap(6).children(|ui| {
-            ui.canvas(Sizing::FILL, self.height).paint(|p| {
+            ui.canvas(Sizing::FILL, self.height)
+                .aria_label("Bar chart")
+                .aria_description(summary)
+                .paint(|p| {
                 let (w, h) = p.size();
                 let grid_color = p.theme().border;
                 let top_pad = 6.0_f32;
@@ -225,13 +269,13 @@ impl BarChart<'_, '_> {
             if !self.bars.is_empty() {
                 ui.row()
                     .w_fill()
-                    .flex_wrap()
+                    .flex_nowrap()
                     .items_center()
-                    .justify_between()
-                    .gap(4)
                     .children(|ui| {
                         for &(label, _) in self.bars {
-                            ui.text(label).text_sm().muted();
+                            ui.row().w_fill().justify_center().children(|ui| {
+                                ui.text(label).text_sm().muted().truncate();
+                            });
                         }
                     });
             }
@@ -332,19 +376,41 @@ impl CommandPalette<'_, '_> {
                     });
                 } else {
                     ui.column().w_fill().p(6).gap(2).children(|ui| {
-                        for (orig_idx, item) in matches {
-                            let (_, resp) = ui.key(orig_idx, |ui| {
-                                ui.row()
-                                    .w_fill()
-                                    .flex_nowrap()
-                                    .items_center()
-                                    .justify_between()
-                                    .gap(8)
-                                    .px(10)
-                                    .py(8)
-                                    .rounded(theme.radius)
-                                    .hover(|s| s.bg(theme.muted))
-                                    .children_with_response(|ui| {
+                        let list_c = ui.chrome_with(
+                            Spec::idle(),
+                            Kind::List,
+                            accesskit::Role::ListBox,
+                            Style::column().w_fill().gap(2),
+                        );
+                        let list_id = list_c.id;
+                        ui.nested(list_id, |ui| {
+                            for (orig_idx, item) in matches {
+                                let picked = ui.key(orig_idx, |ui| {
+                                    let base = Style::row()
+                                        .w_fill()
+                                        .flex_nowrap()
+                                        .items_center()
+                                        .justify_between()
+                                        .gap(8)
+                                        .px(10)
+                                        .py(8)
+                                        .rounded(theme.radius)
+                                        .cursor(CursorIcon::Pointer);
+                                    let c = ui.chrome_with(
+                                        Spec::default(),
+                                        Kind::Button,
+                                        accesskit::Role::ListBoxOption,
+                                        base,
+                                    );
+                                    let id = c.id;
+                                    let clicked = c.response.clicked || c.activated;
+                                    let active_bg = if c.response.hovered || c.focused {
+                                        base.bg(theme.muted)
+                                    } else {
+                                        base
+                                    };
+                                    ui.restyle(&c, active_bg.focus_ring(&theme, c.ring));
+                                    ui.nested(id, |ui| {
                                         ui.row()
                                             .flex_nowrap()
                                             .items_center()
@@ -359,15 +425,24 @@ impl CommandPalette<'_, '_> {
                                         if !item.shortcut.is_empty() {
                                             ui.kbd(&item.shortcut);
                                         }
-                                    })
-                            });
-                            if resp.hovered() {
-                                ui.set_cursor(CursorIcon::Pointer);
+                                    });
+                                    let label = ui.push_text(&item.label);
+                                    let desc = (!item.shortcut.is_empty())
+                                        .then(|| ui.push_text(&item.shortcut));
+                                    ui.end(c, |a| {
+                                        a.label = label;
+                                        if let Some(desc) = desc {
+                                            a.description = desc;
+                                        }
+                                    });
+                                    clicked
+                                });
+                                if picked {
+                                    selected = Some(orig_idx);
+                                }
                             }
-                            if resp.clicked() {
-                                selected = Some(orig_idx);
-                            }
-                        }
+                        });
+                        ui.end(list_c, |_| {});
                     });
                 }
             });

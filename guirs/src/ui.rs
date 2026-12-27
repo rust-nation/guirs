@@ -54,6 +54,7 @@ pub(crate) mod text;
 pub(crate) mod text_input;
 mod text_menu;
 mod time_input;
+mod title_bar;
 pub(crate) mod toast;
 mod toggle;
 mod toggle_group;
@@ -118,6 +119,7 @@ pub use text::Text;
 pub use text_input::{TextInput, TextSelection};
 pub(crate) use text_menu::TextMenu;
 pub use time_input::TimeInput;
+pub use title_bar::{TitleBar, WindowControls};
 pub use toast::{Toast, ToastPosition};
 pub use toggle::Toggle;
 pub use toggle_group::{ToggleGroup, ToggleGroupUi, ToggleItem};
@@ -563,14 +565,13 @@ impl<'a> Ui<'a> {
         self.ctx.tree.close();
     }
 
-    /// Drops frame-local `Box<dyn Any>` widget state and any active drag payload.
+    /// Drops frame-local `Box<dyn Any>` widget state, any active drag payload, and any pending
+    /// drag press, then requests a repaint.
     ///
     /// Intended for hot-reload hosts to call before unloading a `dylib` so no trait object vtable
     /// or `TypeId` from the old library survives across a reload.
-    #[doc(hidden)]
     pub fn clear_dynamic_state(&mut self) {
-        self.ctx.locals.clear();
-        self.ctx.drag = None;
+        self.ctx.clear_dynamic_state();
     }
 
     documented! {
@@ -591,6 +592,7 @@ impl<'a> Ui<'a> {
         "Enters or leaves full screen."; "# let mut fullscreen = false;"; "if ui.checkbox(&mut fullscreen, \"Full screen\").changed() {\n    ui.set_fullscreen(fullscreen);\n}";
         pub fn set_fullscreen(&mut self, fullscreen: bool) {
             self.ctx.fullscreen = Some(fullscreen);
+            self.ctx.window_fullscreen = fullscreen;
         }
     }
 
@@ -598,6 +600,7 @@ impl<'a> Ui<'a> {
         "Keeps the window above other windows, or stops doing so. Ignored on Wayland, the web and\nmobile."; "# let mut pinned = false;"; "if ui.checkbox(&mut pinned, \"Keep on top\").changed() {\n    ui.set_always_on_top(pinned);\n}";
         pub fn set_always_on_top(&mut self, always_on_top: bool) {
             self.ctx.always_on_top = Some(always_on_top);
+            self.ctx.window_always_on_top = always_on_top;
         }
     }
 

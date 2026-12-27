@@ -324,6 +324,8 @@ struct Storybook {
     pending_reload: std::sync::Arc<std::sync::atomic::AtomicBool>,
     #[cfg(feature = "reload")]
     cleared_tx: std::sync::mpsc::Sender<()>,
+    #[cfg(feature = "reload")]
+    waker_slot: std::sync::Arc<std::sync::OnceLock<guirs::Waker>>,
     state: StoryState,
     actions: ActionLog,
     theme_dirty: bool,
@@ -359,6 +361,8 @@ impl Storybook {
                 let (tx, _rx) = std::sync::mpsc::channel();
                 tx
             },
+            #[cfg(feature = "reload")]
+            waker_slot: std::sync::Arc::new(std::sync::OnceLock::new()),
             state: StoryState::default(),
             actions: ActionLog::default(),
             theme_dirty: false,
@@ -372,18 +376,25 @@ impl Storybook {
             self.cleared_tx = tx;
             let counter = self.reload_counter.clone();
             let pending = self.pending_reload.clone();
+            let waker_slot = self.waker_slot.clone();
             std::thread::spawn(move || {
                 let observer = hot_lib::subscribe();
                 loop {
                     let block = observer.wait_for_about_to_reload();
-                    // Signal the UI thread to drop any Box<dyn Any> / drag payload created by the
-                    // outgoing dylib before unloading it.
+                    // Signal and wake the UI thread to drop any Box<dyn Any> / drag payload
+                    // created by the outgoing dylib before unloading it.
                     pending.store(true, std::sync::atomic::Ordering::Release);
-                    let _ = rx.recv_timeout(std::time::Duration::from_millis(250));
+                    if let Some(waker) = waker_slot.get() {
+                        waker.wake();
+                    }
+                    let _ = rx.recv_timeout(std::time::Duration::from_secs(2));
                     pending.store(false, std::sync::atomic::Ordering::Release);
                     drop(block);
                     observer.wait_for_reload();
                     counter.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if let Some(waker) = waker_slot.get() {
+                        waker.wake();
+                    }
                 }
             });
         }
@@ -392,6 +403,7 @@ impl Storybook {
     fn poll_reload(&mut self, ui: &mut Ui<'_>) {
         #[cfg(feature = "reload")]
         {
+            let _ = self.waker_slot.get_or_init(|| ui.waker());
             if self
                 .pending_reload
                 .load(std::sync::atomic::Ordering::Acquire)

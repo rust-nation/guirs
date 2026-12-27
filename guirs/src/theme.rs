@@ -337,6 +337,7 @@ impl Theme {
             surface: Color::hex(0xf2f7ff),
             muted: Color::hex(0xe3e9f4),
             foreground: Color::hex(0x394e6a),
+            muted_foreground: Color::hex(0x5a677a),
             ..Theme::light().with_accent(Color::hex(0x047aff)).with_radius(8.0)
         }
     }
@@ -362,7 +363,7 @@ impl Theme {
             surface: Color::hex(0x313444),
             muted: Color::hex(0x3c3f52),
             foreground: Color::hex(0xf8f8f2),
-            muted_foreground: Color::hex(0x9ea5c2),
+            muted_foreground: Color::hex(0xaab1cc),
             border: Color::hex(0x44475a),
             border_strong: Color::hex(0x6272a4),
             ..Theme::dark().with_accent(Color::hex(0xff79c6)).with_radius(8.0)
@@ -390,9 +391,9 @@ impl Theme {
             surface: Color::hex(0x281c27),
             muted: Color::hex(0x362634),
             foreground: Color::hex(0xc59f60),
-            muted_foreground: Color::hex(0x9a8262),
+            muted_foreground: Color::hex(0xb09876),
             border: Color::hex(0x453242),
-            border_strong: Color::hex(0x6d5267),
+            border_strong: Color::hex(0x7c5f76),
             ..Theme::dark().with_accent(Color::hex(0xdb924b)).with_radius(8.0)
         }
     }

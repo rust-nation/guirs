@@ -433,6 +433,11 @@ fenced! {
         /// See [`Self::set_window_maximized`] and [`Self::set_window_focused`].
         pub(crate) window_maximized: bool,
         pub(crate) window_focused: bool,
+        /// Last requested window flags so custom title bars and controls reflect state.
+        pub(crate) window_fullscreen: bool,
+        pub(crate) window_always_on_top: bool,
+        pub(crate) window_decorations: bool,
+        pub(crate) window_resizable: bool,
         /// Whether the last frame read the position, so that a move is worth a frame.
         pub(crate) position_read: std::cell::Cell<bool>,
         /// The native window, while a frame of it is drawn.
@@ -727,6 +732,17 @@ fenced! {
 }
 
 impl Context {
+    /// Drops frame-local `Box<dyn Any>` widget state, any active drag payload, and any pending
+    /// drag press, then requests a repaint.
+    ///
+    /// Call this from a hot-reload host before unloading a dynamic library so no trait object
+    /// vtable or `TypeId` from the outgoing library survives across a reload.
+    pub fn clear_dynamic_state(&mut self) {
+        self.locals.clear();
+        self.drag = None;
+        self.pending_drag = None;
+        self.repaint = true;
+    }
     fenced! {
         "Creates interface state with the theme `theme`."; "use guirs::{Context, Theme};\n\nlet ctx = Context::new(Theme::dark());\nassert!(ctx.theme().is_dark());";
         pub fn new(theme: Theme) -> Context {
@@ -805,6 +821,10 @@ impl Context {
                 window_position: None,
                 window_maximized: false,
                 window_focused: true,
+                window_fullscreen: false,
+                window_always_on_top: false,
+                window_decorations: true,
+                window_resizable: true,
                 position_read: std::cell::Cell::new(false),
                 native: None,
                 monitors: std::cell::OnceCell::new(),
@@ -1193,7 +1213,7 @@ impl Context {
         self.dt = 0.0;
         self.reset_pass();
         self.secondary = None;
-        self.repaint = self.inertia.iter().any(Inertia::active)
+        self.repaint |= self.inertia.iter().any(Inertia::active)
             || self.drag.as_ref().is_some_and(|d| d.scrolls);
         (self.settle, self.relayout) = (false, false);
     }

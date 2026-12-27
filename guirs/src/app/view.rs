@@ -639,9 +639,11 @@ impl View {
             window.set_title(title);
         }
         if let Some(fullscreen) = output.fullscreen {
+            self.options.fullscreen = fullscreen;
             window.set_fullscreen(fullscreen.then_some(Fullscreen::Borderless(None)));
         }
         if let Some(always_on_top) = output.always_on_top {
+            self.options.always_on_top = always_on_top;
             window.set_window_level(window_level(always_on_top));
         }
         if let Some((w, h)) = output.window_min_size.filter(|_| !MOBILE) {
@@ -651,9 +653,11 @@ impl View {
             window.set_max_inner_size(Some(LogicalSize::new(w, h)));
         }
         if let Some(resizable) = output.window_resizable.filter(|_| !MOBILE) {
+            self.options.resizable = resizable;
             window.set_resizable(resizable);
         }
         if let Some(decorations) = output.window_decorations.filter(|_| !MOBILE) {
+            self.options.decorations = decorations;
             window.set_decorations(decorations);
         }
         if let Some(wanted) = output.window_icon.as_ref() {
@@ -893,11 +897,24 @@ impl View {
         (char, wrap::line_advance(glyphs, size))
     }
 
-    /// Tells the interface whether the window is maximized, which comes with a resize.
+    /// Tells the interface whether the window is maximized, which comes with a resize, and keeps
+    /// live OS window flags (fullscreen, decorations, resizable) in sync.
     pub(super) fn sync_maximized(&mut self) {
-        let maximized =
-            !MOBILE && self.window().is_some_and(|window| platform::is_maximized(window));
+        let Some(window) = self.window() else {
+            self.ctx.set_window_maximized(false);
+            return;
+        };
+        let maximized = !MOBILE && platform::is_maximized(window);
+        let fullscreen = !MOBILE && window.fullscreen().is_some();
+        let decorated = window.is_decorated();
+        let resizable = window.is_resizable();
         self.ctx.set_window_maximized(maximized);
+        self.ctx.window_fullscreen = fullscreen;
+        self.ctx.window_decorations = decorated;
+        self.ctx.window_resizable = resizable;
+        self.options.fullscreen = fullscreen;
+        self.options.decorations = decorated;
+        self.options.resizable = resizable;
     }
 
     /// Whether a press on an edge resizes the window: one without decorations that the user may

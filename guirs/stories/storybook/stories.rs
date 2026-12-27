@@ -1,6 +1,9 @@
 //! Story catalog, interactive state, live controls, action log, and docs for the Storybook app.
 
-use guirs::{Bitmap, Color, Date, IconName, Motion, Shortcut, Sort, TableColumn, Time, Tone, Ui};
+use guirs::{
+    Attention, Bitmap, Color, Date, IconName, Motion, Shortcut, Side, Sort, TableColumn, Time,
+    ToastPosition, Tone, Ui,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StoryId {
@@ -81,6 +84,7 @@ pub enum StoryId {
     BarChartStory,
     CommandPaletteStory,
     QuestionnaireStory,
+    WindowControlsStory,
 }
 
 pub struct Story {
@@ -714,6 +718,15 @@ impl Story {
             description: "Guided multi-step card with step badge, progress bar, body slot, and Back/Next buttons.",
             code: "ui.questionnaire(\"Setup\", &mut step, 3).show(|ui| { ... });",
         },
+        Story {
+            id: StoryId::WindowControlsStory,
+            slug: "window-controls",
+            category: "Overlays",
+            component: "TitleBar & WindowControls",
+            name: "Desktop Chrome",
+            description: "Draggable desktop title bar with minimize, maximize/restore (Snap Layouts), close, fullscreen, always-on-top pin, hide-to-tray, system menu, attention, and badge actions.",
+            code: "ui.title_bar(\"My App\").menu_button(true).pin_button(true).fullscreen_button(true).show();",
+        },
     ];
 
     pub fn get(id: StoryId) -> &'static Story {
@@ -777,6 +790,22 @@ const TONES: [(Tone, &str); 5] = [
     (Tone::Success, "Success"),
     (Tone::Warning, "Warning"),
     (Tone::Danger, "Danger"),
+];
+
+const SIDES: [(Side, &str); 4] = [
+    (Side::Bottom, "Bottom"),
+    (Side::Top, "Top"),
+    (Side::Left, "Left"),
+    (Side::Right, "Right"),
+];
+
+const TOAST_POSITIONS: [(ToastPosition, &str); 6] = [
+    (ToastPosition::TopLeft, "Top Left"),
+    (ToastPosition::TopCenter, "Top Center"),
+    (ToastPosition::TopRight, "Top Right"),
+    (ToastPosition::BottomLeft, "Bottom Left"),
+    (ToastPosition::BottomCenter, "Bottom Center"),
+    (ToastPosition::BottomRight, "Bottom Right"),
 ];
 
 pub struct StoryState {
@@ -860,6 +889,35 @@ pub struct StoryState {
     pub command_query: String,
     pub quiz_step: usize,
     pub attachment_visible: bool,
+    pub drawer_side: Side,
+    pub drawer_size: f32,
+    pub drawer_title: String,
+    pub popover_side: Side,
+    pub toast_position: ToastPosition,
+    pub tabs_line: bool,
+    pub pagination_simple: bool,
+    pub pagination_siblings: usize,
+    pub pagination_pages: usize,
+    pub otp_digits: usize,
+    pub group_prefix: String,
+    pub group_suffix: String,
+    pub code_copyable: bool,
+    pub code_lang: String,
+    pub dialog_title: String,
+    pub alert_title: String,
+    pub alert_danger: bool,
+    pub collapsible_title: String,
+    pub menu_side: Side,
+    pub table_height: f32,
+    pub chat_outgoing: bool,
+    pub window_title: String,
+    pub win_minimizable: bool,
+    pub win_maximizable: bool,
+    pub win_closable: bool,
+    pub win_fullscreen_btn: bool,
+    pub win_pin_btn: bool,
+    pub win_hide_btn: bool,
+    pub win_menu_btn: bool,
 }
 
 impl Default for StoryState {
@@ -950,6 +1008,35 @@ impl Default for StoryState {
             command_query: String::new(),
             quiz_step: 0,
             attachment_visible: true,
+            drawer_side: Side::Bottom,
+            drawer_size: 320.0,
+            drawer_title: "Inspector".to_owned(),
+            popover_side: Side::Bottom,
+            toast_position: ToastPosition::BottomRight,
+            tabs_line: false,
+            pagination_simple: false,
+            pagination_siblings: 1,
+            pagination_pages: 24,
+            otp_digits: 6,
+            group_prefix: "$".to_owned(),
+            group_suffix: ".00".to_owned(),
+            code_copyable: true,
+            code_lang: "rust".to_owned(),
+            dialog_title: "Edit component".to_owned(),
+            alert_title: "Delete project?".to_owned(),
+            alert_danger: true,
+            collapsible_title: "Advanced options".to_owned(),
+            menu_side: Side::Bottom,
+            table_height: 180.0,
+            chat_outgoing: true,
+            window_title: "GUIRS Desktop Window".to_owned(),
+            win_minimizable: true,
+            win_maximizable: true,
+            win_closable: true,
+            win_fullscreen_btn: true,
+            win_pin_btn: true,
+            win_hide_btn: false,
+            win_menu_btn: true,
         }
     }
 }
@@ -1384,6 +1471,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
             ui.empty(&state.empty_title).description(&state.empty_desc);
         }
         StoryId::ToastStory => {
+            ui.set_toast_position(state.toast_position);
             ui.row().w_fill().flex_wrap().gap(10).children(|ui| {
                 if ui.button("Show Info Toast").outline().clicked() {
                     state.toast_count += 1;
@@ -1455,10 +1543,11 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
                 (3usize, "Docs"),
             ];
             ui.column().w_fill().max_w(420).gap(14).children(|ui| {
-                if ui.tabs(&mut state.tab, &tabs).changed() {
-                    log.push("tabs/change", tabs[state.tab].1);
+                let mut bar = ui.tabs(&mut state.tab, &tabs);
+                if state.tabs_line {
+                    bar = bar.line();
                 }
-                if ui.tabs(&mut state.tab, &tabs).line().changed() {
+                if bar.changed() {
                     log.push("tabs/change", tabs[state.tab].1);
                 }
             });
@@ -1473,10 +1562,13 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
         }
         StoryId::PaginationStory => {
             ui.column().gap(12).children(|ui| {
-                if ui.pagination(&mut state.page, 24).changed() {
-                    log.push("pagination/change", format!("page = {}", state.page + 1));
+                let mut p = ui
+                    .pagination(&mut state.page, state.pagination_pages)
+                    .siblings(state.pagination_siblings);
+                if state.pagination_simple {
+                    p = p.simple();
                 }
-                if ui.pagination(&mut state.page, 24).simple().changed() {
+                if p.changed() {
                     log.push("pagination/change", format!("page = {}", state.page + 1));
                 }
             });
@@ -1499,7 +1591,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
             });
         }
         StoryId::CollapsibleStory => {
-            ui.collapsible("Advanced options")
+            ui.collapsible(&state.collapsible_title)
                 .default_open(true)
                 .children(|ui| {
                     ui.text("Hidden settings live inside collapsible sections.")
@@ -1508,15 +1600,22 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
         }
         StoryId::TooltipAndPopover => {
             ui.row().w_fill().flex_wrap().gap(12).children(|ui| {
-                let b = ui.button("Hover for tooltip").outline();
-                b.tooltip("Keyboard shortcut: Cmd+K");
+                let b = ui.button("Hover for tooltip").outline().response();
+                ui.tooltip_with(&b, "Keyboard shortcut: Cmd+K")
+                    .side(state.popover_side);
                 let trigger = ui.button("Open popover").primary().response();
-                ui.popover(&trigger).children(|ui| {
-                    ui.column().p(12).gap(6).children(|ui| {
-                        ui.heading("Popover");
-                        ui.text("Anchored cleanly to the trigger button.").muted();
+                ui.popover(&trigger)
+                    .side(state.popover_side)
+                    .children(|ui| {
+                        ui.column().p(12).gap(6).children(|ui| {
+                            ui.heading("Popover");
+                            ui.text(format_args!(
+                                "Opening on {:?} side.",
+                                state.popover_side
+                            ))
+                            .muted();
+                        });
                     });
-                });
             });
         }
         StoryId::DialogStory => {
@@ -1526,7 +1625,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
                 log.push("dialog/open", "true");
             }
             ui.dialog("storybook-dialog")
-                .title("Edit component")
+                .title(&state.dialog_title)
                 .children(|ui| {
                     ui.column().gap(10).children(|ui| {
                         ui.text("Adjust the label directly inside this modal.")
@@ -1553,27 +1652,49 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
                 ui.open_dialog("storybook-alert-dialog");
                 log.push("alert_dialog/open", "true");
             }
-            let confirmed = ui
-                .alert_dialog("storybook-alert-dialog", "Delete project?")
+            let mut alert = ui
+                .alert_dialog("storybook-alert-dialog", &state.alert_title)
                 .description("This action cannot be undone.")
-                .confirm("Delete")
-                .confirmed();
+                .confirm("Delete");
+            if state.alert_danger {
+                alert = alert.danger();
+            }
+            let confirmed = alert.confirmed();
             if confirmed {
                 state.alert_dialog_open = false;
                 log.push("alert_dialog/confirm", "deleted");
             }
         }
         StoryId::DrawerStory => {
-            if ui.button("Open Drawer").outline().clicked() {
+            if state.drawer_open {
+                ui.open_dialog("storybook-drawer");
+            } else {
+                ui.close_dialog("storybook-drawer");
+            }
+            if ui
+                .button(format_args!("Open Drawer ({:?})", state.drawer_side))
+                .outline()
+                .clicked()
+            {
                 state.drawer_open = true;
                 ui.open_dialog("storybook-drawer");
-                log.push("drawer/open", "true");
+                log.push("drawer/open", format!("{:?}", state.drawer_side));
             }
-            ui.drawer("storybook-drawer")
-                .title("Inspector")
+            if ui.dialog_dismissed("storybook-drawer") {
+                state.drawer_open = false;
+                log.push("drawer/close", "dismissed");
+            }
+            ui.sheet("storybook-drawer")
+                .title(&state.drawer_title)
+                .side(state.drawer_side)
+                .size(state.drawer_size)
                 .children(|ui| {
                     ui.column().gap(10).children(|ui| {
-                        ui.text("Slide-over panel content goes here.").muted();
+                        ui.text(format_args!(
+                            "Slide-over panel opened from {:?} ({:.0}px).",
+                            state.drawer_side, state.drawer_size
+                        ))
+                        .muted();
                         if ui.button("Close").primary().clicked() {
                             state.drawer_open = false;
                             ui.close_dialog("storybook-drawer");
@@ -1617,7 +1738,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
             ];
             let res = ui
                 .table(&columns, rows.len())
-                .h(180)
+                .h(state.table_height)
                 .sort(&mut state.table_sort)
                 .selected(&mut state.table_row)
                 .show(|row, i| {
@@ -2121,9 +2242,9 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
                     ("العربية", "يكتب من اليمين إلى اليسار."),
                     ("עברית", "נכתב מימין לשמאל."),
                 ] {
-                    ui.row().w_fill().flex_wrap().justify_between().gap(12).children(|ui| {
-                        ui.text(name).muted();
-                        ui.text(sample);
+                    ui.row().w_fill().items_baseline().gap(12).children(|ui| {
+                        ui.text(name).w(72).muted();
+                        ui.text(sample).w_fill();
                     });
                 }
             });
@@ -2133,9 +2254,9 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
             if ui
                 .code_block(sample)
                 .title("main.rs")
-                .language("rust")
+                .language(&state.code_lang)
                 .line_numbers(state.code_line_numbers)
-                .copyable(true)
+                .copyable(state.code_copyable)
                 .show()
             {
                 log.push("code_block/copy", "main.rs");
@@ -2159,7 +2280,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
                     .item("Design System")
                     .description("Semantic tokens, typography, and themes")
                     .icon(IconName::Layers)
-                    .badge("v0.3")
+                    .badge("v0.1")
                     .show()
                 {
                     log.push("item/click", "design-system");
@@ -2180,8 +2301,8 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
                 ui.message("Ada", "Did the new responsive Storybook layout pass?")
                     .timestamp("10:41")
                     .show();
-                ui.message("You", "Yes — all 67 stories wrap cleanly on mobile and desktop.")
-                    .outgoing(true)
+                ui.message("You", "Yes — the stories wrap cleanly on mobile and desktop.")
+                    .outgoing(state.chat_outgoing)
                     .timestamp("10:42")
                     .show();
                 if state.attachment_visible
@@ -2198,7 +2319,7 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
         }
         StoryId::InputOtpStory => {
             if ui
-                .input_otp(&mut state.otp_code, 6)
+                .input_otp(&mut state.otp_code, state.otp_digits)
                 .disabled(state.disabled)
                 .show()
             {
@@ -2208,8 +2329,8 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
         StoryId::InputGroupStory => {
             if ui
                 .input_group(&mut state.group_value)
-                .prefix("$")
-                .suffix(".00")
+                .prefix(&state.group_prefix)
+                .suffix(&state.group_suffix)
                 .placeholder("0")
                 .disabled(state.disabled)
                 .show()
@@ -2289,6 +2410,109 @@ pub fn render_story(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log: &
                 log.push("questionnaire/step", format!("step {}", state.quiz_step + 1));
             }
         }
+        StoryId::WindowControlsStory => {
+            let theme = ui.theme();
+            ui.column().w_fill().gap(14).children(|ui| {
+                ui.column()
+                    .w_fill()
+                    .bg(theme.background)
+                    .rounded(theme.radius_lg)
+                    .border(1.0, theme.border)
+                    .overflow_hidden()
+                    .children(|ui| {
+                        ui.title_bar(&state.window_title)
+                            .menu_button(state.win_menu_btn)
+                            .minimizable(state.win_minimizable)
+                            .maximizable(state.win_maximizable)
+                            .closable(state.win_closable)
+                            .fullscreen_button(state.win_fullscreen_btn)
+                            .pin_button(state.win_pin_btn)
+                            .hide_button(state.win_hide_btn)
+                            .show();
+                        ui.column().w_fill().p(16).gap(8).children(|ui| {
+                            ui.text("Live desktop title bar preview (controls operate the Storybook window).").muted();
+                            ui.row().flex_wrap().gap(8).children(|ui| {
+                                ui.badge(if ui.window_maximized() { "Maximized" } else { "Normal" });
+                                if ui.window_fullscreen() {
+                                    ui.badge("Full screen").tone(Tone::Accent);
+                                }
+                                if ui.window_always_on_top() {
+                                    ui.badge("Always on top").tone(Tone::Success);
+                                }
+                                if !ui.window_decorations() {
+                                    ui.badge("Borderless").tone(Tone::Warning);
+                                }
+                                if !ui.window_resizable() {
+                                    ui.badge("Size locked").tone(Tone::Neutral);
+                                }
+                            });
+                        });
+                    });
+
+                ui.row().w_fill().flex_wrap().gap(8).children(|ui| {
+                    if ui.button("Minimize").outline().clicked() {
+                        ui.minimize_window();
+                        log.push("window/minimize", "requested");
+                    }
+                    if ui
+                        .button(if ui.window_maximized() { "Restore" } else { "Maximize" })
+                        .outline()
+                        .clicked()
+                    {
+                        ui.toggle_window_maximized();
+                        log.push("window/maximize", format!("{}", !ui.window_maximized()));
+                    }
+                    if ui
+                        .button(if ui.window_fullscreen() { "Exit Full Screen" } else { "Full Screen" })
+                        .outline()
+                        .clicked()
+                    {
+                        ui.toggle_fullscreen();
+                        log.push("window/fullscreen", format!("{}", ui.window_fullscreen()));
+                    }
+                    if ui
+                        .button(if ui.window_always_on_top() { "Unpin" } else { "Always on Top" })
+                        .outline()
+                        .clicked()
+                    {
+                        ui.toggle_always_on_top();
+                        log.push("window/always_on_top", format!("{}", ui.window_always_on_top()));
+                    }
+                    if ui
+                        .button(if ui.window_decorations() { "Hide Border" } else { "Show Border" })
+                        .outline()
+                        .clicked()
+                    {
+                        ui.set_window_decorations(!ui.window_decorations());
+                        log.push("window/decorations", format!("{}", ui.window_decorations()));
+                    }
+                    if ui
+                        .button(if ui.window_resizable() { "Lock Size" } else { "Unlock Size" })
+                        .outline()
+                        .clicked()
+                    {
+                        ui.set_window_resizable(!ui.window_resizable());
+                        log.push("window/resizable", format!("{}", ui.window_resizable()));
+                    }
+                    if ui.button("Center").outline().clicked() {
+                        ui.center_window();
+                        log.push("window/center", "requested");
+                    }
+                    if ui.button("Attention (Info)").ghost().clicked() {
+                        ui.request_attention(Attention::Informational);
+                        log.push("window/attention", "informational");
+                    }
+                    if ui.button("Badge: 3").ghost().clicked() {
+                        ui.set_badge("3");
+                        log.push("window/badge", "3");
+                    }
+                    if ui.button("Clear Badge").ghost().clicked() {
+                        ui.clear_badge();
+                        log.push("window/badge", "clear");
+                    }
+                });
+            });
+        }
     }
 }
 
@@ -2333,14 +2557,15 @@ fn make_sample_bitmap(pattern: usize) -> Option<Bitmap> {
                 _ => {
                     let dx = x as f32 - 72.0;
                     let dy = y as f32 - 70.0;
-                    if dx * dx + dy * dy <= 34.0 * 34.0 {
-                        [147, 197, 253, 255]
-                    } else {
-                        let r = (37 + (x * 80) / w) as u8;
-                        let g = (99 + (y * 70) / h) as u8;
-                        let b = (235 - (y * 40) / h) as u8;
-                        [r, g, b, 255]
-                    }
+                    let dist = (dx * dx + dy * dy).sqrt();
+                    let cov = (34.5 - dist).clamp(0.0, 1.0);
+                    let br = (37 + (x * 80) / w) as f32;
+                    let bg = (99 + (y * 70) / h) as f32;
+                    let bb = (235 - (y * 40) / h) as f32;
+                    let r = (br * (1.0 - cov) + 147.0 * cov).round() as u8;
+                    let g = (bg * (1.0 - cov) + 197.0 * cov).round() as u8;
+                    let b = (bb * (1.0 - cov) + 253.0 * cov).round() as u8;
+                    [r, g, b, 255]
                 }
             };
             rgba.extend_from_slice(&px);
@@ -2634,7 +2859,21 @@ pub fn render_controls(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log
         if id == StoryId::PaginationStory {
             ui.row().w_fill().gap(12).items_center().children(|ui| {
                 ui.text("Page").w(100).muted();
-                ui.number_input(&mut state.page, 1..=10).small().w(120);
+                ui.number_input(&mut state.page, 0..=state.pagination_pages.saturating_sub(1))
+                    .small()
+                    .w(120);
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Total pages").w(100).muted();
+                ui.number_input(&mut state.pagination_pages, 2..=50).small().w(120);
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Siblings").w(100).muted();
+                ui.number_input(&mut state.pagination_siblings, 0..=5).small().w(120);
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Simple").w(100).muted();
+                ui.switch(&mut state.pagination_simple, "");
             });
         }
 
@@ -2642,6 +2881,79 @@ pub fn render_controls(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log
             ui.row().w_fill().gap(12).items_center().children(|ui| {
                 ui.text("Active tab").w(100).muted();
                 ui.number_input(&mut state.tab, 0..=3).small().w(120);
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Line style").w(100).muted();
+                ui.switch(&mut state.tabs_line, "");
+            });
+        }
+
+        if id == StoryId::ToastStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Position").w(100).muted();
+                if ui.select(&mut state.toast_position, &TOAST_POSITIONS).small().changed() {
+                    log.push("control/toast_position", format!("{:?}", state.toast_position));
+                }
+            });
+        }
+
+        if id == StoryId::DrawerStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Side").w(100).muted();
+                if ui.select(&mut state.drawer_side, &SIDES).small().changed() {
+                    log.push("control/drawer_side", format!("{:?}", state.drawer_side));
+                }
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Size").w(100).muted();
+                ui.slider(&mut state.drawer_size, 180.0..=520.0).step(10.0).w_fill();
+                ui.text(format_args!("{:.0}px", state.drawer_size)).mono();
+            });
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Title").w(100).muted();
+                ui.text_input(&mut state.drawer_title).w_fill();
+            });
+        }
+
+        if id == StoryId::TooltipAndPopover {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Side").w(100).muted();
+                if ui.select(&mut state.popover_side, &SIDES).small().changed() {
+                    log.push("control/popover_side", format!("{:?}", state.popover_side));
+                }
+            });
+        }
+
+        if id == StoryId::DialogStory {
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Title").w(100).muted();
+                ui.text_input(&mut state.dialog_title).w_fill();
+            });
+        }
+
+        if id == StoryId::AlertDialogStory {
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Title").w(100).muted();
+                ui.text_input(&mut state.alert_title).w_fill();
+            });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Danger").w(100).muted();
+                ui.switch(&mut state.alert_danger, "");
+            });
+        }
+
+        if id == StoryId::CollapsibleStory {
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Title").w(100).muted();
+                ui.text_input(&mut state.collapsible_title).w_fill();
+            });
+        }
+
+        if id == StoryId::TableStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Height").w(100).muted();
+                ui.slider(&mut state.table_height, 120.0..=360.0).step(10.0).w_fill();
+                ui.text(format_args!("{:.0}px", state.table_height)).mono();
             });
         }
 
@@ -2760,6 +3072,14 @@ pub fn render_controls(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log
                 ui.text("Line numbers").w(100).muted();
                 ui.switch(&mut state.code_line_numbers, "");
             });
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Copyable").w(100).muted();
+                ui.switch(&mut state.code_copyable, "");
+            });
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Language").w(100).muted();
+                ui.text_input(&mut state.code_lang).w_fill();
+            });
         }
 
         if matches!(id, StoryId::MarkerAndItemStory | StoryId::BarChartStory) {
@@ -2777,12 +3097,73 @@ pub fn render_controls(id: StoryId, ui: &mut Ui<'_>, state: &mut StoryState, log
             });
         }
 
-        if id == StoryId::ChatStory && !state.attachment_visible {
+        if id == StoryId::ChatStory {
             ui.row().w_fill().gap(12).items_center().children(|ui| {
-                ui.text("Attachment").w(100).muted();
-                if ui.button("Restore file").small().outline().clicked() {
-                    state.attachment_visible = true;
-                }
+                ui.text("Outgoing").w(100).muted();
+                ui.switch(&mut state.chat_outgoing, "");
+            });
+            if !state.attachment_visible {
+                ui.row().w_fill().gap(12).items_center().children(|ui| {
+                    ui.text("Attachment").w(100).muted();
+                    if ui.button("Restore file").small().outline().clicked() {
+                        state.attachment_visible = true;
+                    }
+                });
+            }
+        }
+
+        if id == StoryId::InputOtpStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Digits").w(100).muted();
+                ui.number_input(&mut state.otp_digits, 4..=8).small().w(120);
+            });
+        }
+
+        if id == StoryId::InputGroupStory {
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Prefix").w(100).muted();
+                ui.text_input(&mut state.group_prefix).w_fill();
+            });
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Suffix").w(100).muted();
+                ui.text_input(&mut state.group_suffix).w_fill();
+            });
+        }
+
+        if id == StoryId::CarouselStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Slide").w(100).muted();
+                ui.number_input(&mut state.carousel_index, 0..=2).small().w(120);
+            });
+        }
+
+        if id == StoryId::CommandPaletteStory {
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Filter").w(100).muted();
+                ui.text_input(&mut state.command_query).w_fill();
+            });
+        }
+
+        if id == StoryId::QuestionnaireStory {
+            ui.row().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Step").w(100).muted();
+                ui.number_input(&mut state.quiz_step, 0..=2).small().w(120);
+            });
+        }
+
+        if id == StoryId::WindowControlsStory {
+            ui.row().flex_nowrap().w_fill().gap(12).items_center().children(|ui| {
+                ui.text("Title").w(112).muted();
+                ui.text_input(&mut state.window_title).w_fill();
+            });
+            ui.row().w_fill().flex_wrap().gap(14).items_center().children(|ui| {
+                ui.switch(&mut state.win_menu_btn, "Menu");
+                ui.switch(&mut state.win_pin_btn, "Pin");
+                ui.switch(&mut state.win_fullscreen_btn, "Full screen");
+                ui.switch(&mut state.win_hide_btn, "Hide");
+                ui.switch(&mut state.win_minimizable, "Minimize");
+                ui.switch(&mut state.win_maximizable, "Maximize");
+                ui.switch(&mut state.win_closable, "Close");
             });
         }
 

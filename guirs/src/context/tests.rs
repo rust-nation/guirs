@@ -67,3 +67,95 @@ fn delay_waits_before_moving() {
     assert!((v - 0.5).abs() < 1e-5, "expected ~0.5, got {v}");
     assert_eq!(t.step_motion(1.0, 0.15, 0.2, 0.1, Easing::Linear), 1.0);
 }
+
+#[test]
+fn clear_dynamic_state_drops_locals_drag_pending_drag_and_requests_repaint() {
+    use super::Context;
+    use crate::id::Id;
+    use crate::theme::Theme;
+    use crate::ui::drag::{ActiveDrag, PendingDrag};
+
+    let mut ctx = Context::new(Theme::light());
+    let id = Id::ROOT.with("hot-widget");
+    ctx.locals.insert(id, (Box::new(42u32), 1));
+    ctx.drag = Some(ActiveDrag {
+        source: id,
+        payload: Box::new("payload"),
+        dropped: false,
+        outside: false,
+        scrolls: false,
+    });
+    ctx.pending_drag = Some(PendingDrag {
+        source: id,
+        origin: (10.0, 20.0),
+    });
+    ctx.repaint = false;
+
+    ctx.clear_dynamic_state();
+
+    assert!(ctx.locals.is_empty());
+    assert!(ctx.drag.is_none());
+    assert!(ctx.pending_drag.is_none());
+    assert!(ctx.repaint);
+}
+
+#[test]
+fn ui_clear_dynamic_state_drops_pending_drag_and_requests_repaint() {
+    use super::Context;
+    use crate::app::App;
+    use crate::id::Id;
+    use crate::offscreen::Offscreen;
+    use crate::theme::Theme;
+    use crate::ui::Ui;
+    use crate::ui::drag::{ActiveDrag, PendingDrag};
+
+    struct ClearOnce {
+        clear: bool,
+    }
+    impl App for ClearOnce {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            if self.clear {
+                ui.clear_dynamic_state();
+                self.clear = false;
+            }
+        }
+    }
+
+    let mut target = Offscreen::new(100.0, 100.0, 1.0).unwrap();
+    let mut ctx = Context::new(Theme::light());
+    let id = Id::ROOT.with("w");
+    ctx.locals.insert(id, (Box::new(String::from("old")), 1));
+    ctx.drag = Some(ActiveDrag {
+        source: id,
+        payload: Box::new(99i32),
+        dropped: false,
+        outside: false,
+        scrolls: false,
+    });
+    ctx.pending_drag = Some(PendingDrag {
+        source: id,
+        origin: (4.0, 4.0),
+    });
+
+    let mut app = ClearOnce { clear: true };
+    let out = ctx.frame(&mut target, &mut app);
+
+    assert!(ctx.locals.is_empty());
+    assert!(ctx.drag.is_none());
+    assert!(ctx.pending_drag.is_none());
+    assert!(out.repaint);
+}
+
+#[test]
+fn clear_dynamic_state_is_idempotent_on_empty_context() {
+    use super::Context;
+    use crate::theme::Theme;
+
+    let mut ctx = Context::new(Theme::light());
+    ctx.clear_dynamic_state();
+    ctx.clear_dynamic_state();
+    assert!(ctx.locals.is_empty());
+    assert!(ctx.drag.is_none());
+    assert!(ctx.pending_drag.is_none());
+    assert!(ctx.repaint);
+}

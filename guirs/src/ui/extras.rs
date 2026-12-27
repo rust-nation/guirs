@@ -6,7 +6,6 @@
 
 use std::fmt::Display;
 
-use guirs_render::Color;
 
 use super::{IconName, Kind, Tone, Ui};
 use crate::element::Content;
@@ -62,14 +61,6 @@ impl Stat<'_, '_> {
     /// Renders the metric card.
     pub fn show(self) {
         let theme = self.ui.theme();
-        let accent = match self.tone {
-            Tone::Neutral => theme.foreground,
-            Tone::Accent => theme.accent,
-            Tone::Success => theme.success,
-            Tone::Warning => theme.warning,
-            Tone::Danger => theme.danger,
-        };
-        let _ = accent;
         self.ui
             .column()
             .min_w(180)
@@ -305,41 +296,54 @@ impl<'a> Indicator<'_, 'a> {
             Tone::Danger => theme.danger,
         };
         let mut out = None;
-        self.ui.row().items_center().gap(6).children(|ui| {
-            if self.end {
+        let top = self.top;
+        let end = self.end;
+        let badge = self.badge;
+        let tone = self.tone;
+        let bg = theme.background;
+        self.ui
+            .container(Style::stack())
+            .children(|ui| {
                 out = Some(ui.row().children(f));
-                draw_indicator_mark(ui, self.badge.as_deref(), self.tone, dot_color, self.top);
-            } else {
-                draw_indicator_mark(ui, self.badge.as_deref(), self.tone, dot_color, self.top);
-                out = Some(ui.row().children(f));
-            }
-        });
+                let mut pos = Style::row().absolute();
+                pos = if top {
+                    pos.top(if badge.is_some() { -8.0 } else { -1.0 })
+                } else {
+                    pos.bottom(if badge.is_some() { -8.0 } else { -1.0 })
+                };
+                pos = if end {
+                    pos.right(if badge.is_some() { -10.0 } else { -1.0 })
+                } else {
+                    pos.left(if badge.is_some() { -10.0 } else { -1.0 })
+                };
+                ui.container(pos).children(|ui| match badge.as_deref() {
+                    Some(text) => {
+                        ui.row()
+                            .rounded_full()
+                            .bg(bg)
+                            .border(1.0, bg)
+                            .children(|ui| {
+                                ui.badge(text).tone(tone);
+                            });
+                    }
+                    None => {
+                        let node = ui.open(
+                            Style::row()
+                                .w(10.0)
+                                .h(10.0)
+                                .rounded(5.0)
+                                .bg(dot_color)
+                                .border(2.0, bg),
+                            Content::Box,
+                        );
+                        let id = ui.next_id(Kind::Container);
+                        ui.ctx.widgets.push((id, node));
+                        ui.ctx.tree.close();
+                    }
+                });
+            });
         out.expect("indicator content always renders")
     }
-}
-
-fn draw_indicator_mark(
-    ui: &mut Ui<'_>,
-    badge: Option<&str>,
-    tone: Tone,
-    dot_color: Color,
-    top: bool,
-) {
-    let dy = if top { -10.0 } else { 10.0 };
-    ui.column().offset(-6.0, dy).children(|ui| match badge {
-        Some(text) => {
-            ui.badge(text).tone(tone);
-        }
-        None => {
-            let node = ui.open(
-                Style::row().w(8.0).h(8.0).rounded(4.0).bg(dot_color),
-                Content::Box,
-            );
-            let id = ui.next_id(Kind::Container);
-            ui.ctx.widgets.push((id, node));
-            ui.ctx.tree.close();
-        }
-    });
 }
 
 /// Horizontal or vertical divider with an optional label.

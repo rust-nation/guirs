@@ -205,6 +205,7 @@ Ignored on the web and mobile."; "# let mut locked = false;"; "if ui.checkbox(&m
 }";
         pub fn set_window_resizable(&mut self, resizable: bool) {
             self.ctx.resizable_window = Some(resizable);
+            self.ctx.window_resizable = resizable;
         }
     }
 
@@ -217,6 +218,7 @@ Ignored on the web and mobile."; "# let mut chromeless = false;"; "if ui.checkbo
 }";
         pub fn set_window_decorations(&mut self, decorations: bool) {
             self.ctx.decorations_window = Some(decorations);
+            self.ctx.window_decorations = decorations;
         }
     }
 
@@ -251,6 +253,54 @@ ui.set_window_icon(Some(icon));";
         "Maximizes the window after the frame, or with `false` restores it, as the maximize button\nof the system's title bar does. On macOS the window zooms to fill the screen apart from\nthe menu bar and the Dock; full screen is [`Self::set_fullscreen`]. To open a window\nmaximized, use [`Options::maximized`]. Ignored on the web and mobile."; "if ui.button(\"Maximize\").clicked() {\n    ui.set_window_maximized(true);\n}";
         pub fn set_window_maximized(&mut self, maximized: bool) {
             self.ctx.maximize_window = Some(maximized);
+        }
+    }
+
+    /// Returns whether the window was last set to full screen via [`Self::set_fullscreen`].
+    pub fn window_fullscreen(&self) -> bool {
+        self.ctx.window_fullscreen
+    }
+
+    /// Returns whether the window was last set to stay on top via [`Self::set_always_on_top`].
+    pub fn window_always_on_top(&self) -> bool {
+        self.ctx.window_always_on_top
+    }
+
+    /// Returns whether the window was last set to show system decorations via
+    /// [`Self::set_window_decorations`].
+    pub fn window_decorations(&self) -> bool {
+        self.ctx.window_decorations
+    }
+
+    /// Returns whether the window was last set to be user-resizable via
+    /// [`Self::set_window_resizable`].
+    pub fn window_resizable(&self) -> bool {
+        self.ctx.window_resizable
+    }
+
+    /// Toggles between maximized/zoomed and restored window states.
+    pub fn toggle_window_maximized(&mut self) {
+        self.set_window_maximized(!self.window_maximized());
+    }
+
+    /// Toggles full screen mode using the last requested state.
+    pub fn toggle_fullscreen(&mut self) {
+        self.set_fullscreen(!self.window_fullscreen());
+    }
+
+    /// Toggles always-on-top mode using the last requested state.
+    pub fn toggle_always_on_top(&mut self) {
+        self.set_always_on_top(!self.window_always_on_top());
+    }
+
+    /// Centers the window on its current monitor's work area, when monitor info is available.
+    pub fn center_window(&mut self) {
+        if let Some(monitor) = self.window_monitor() {
+            let (w, h) = self.window_size();
+            let area = monitor.work_area;
+            let x = area.x + ((area.w - w) * 0.5).max(0.0);
+            let y = area.y + ((area.h - h) * 0.5).max(0.0);
+            self.set_window_position(x, y);
         }
     }
 
@@ -422,5 +472,52 @@ mod tests {
         assert_eq!(output.window_resizable, None);
         assert_eq!(output.window_decorations, None);
         assert_eq!(output.window_icon, Some(None));
+    }
+
+    #[test]
+    fn lock_and_unlock_resizable_updates_state_and_output() {
+        struct LockToggle {
+            step: u8,
+            seen_resizable: bool,
+        }
+        impl App for LockToggle {
+            fn ui(&mut self, ui: &mut Ui<'_>) {
+                match self.step {
+                    0 => {
+                        ui.set_window_resizable(false);
+                        self.seen_resizable = ui.window_resizable();
+                    }
+                    1 => {
+                        assert!(!ui.window_resizable());
+                        ui.set_window_resizable(true);
+                        self.seen_resizable = ui.window_resizable();
+                    }
+                    _ => {
+                        self.seen_resizable = ui.window_resizable();
+                    }
+                }
+            }
+        }
+
+        let mut target = Offscreen::new(200.0, 100.0, 1.0).unwrap();
+        let mut ctx = Context::new(Theme::light());
+        let mut app = LockToggle {
+            step: 0,
+            seen_resizable: true,
+        };
+
+        let out1 = ctx.frame(&mut target, &mut app);
+        assert_eq!(out1.window_resizable, Some(false));
+        assert!(!app.seen_resizable);
+
+        app.step = 1;
+        let out2 = ctx.frame(&mut target, &mut app);
+        assert_eq!(out2.window_resizable, Some(true));
+        assert!(app.seen_resizable);
+
+        app.step = 2;
+        let out3 = ctx.frame(&mut target, &mut app);
+        assert_eq!(out3.window_resizable, None);
+        assert!(app.seen_resizable);
     }
 }
